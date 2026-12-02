@@ -5,6 +5,8 @@
   'use strict';
   const K = window.KodKod;
   const S = window.KodKodSound;
+  const VERSION = '1.1'; // מעלים כשמעדכנים את האתר עם שינוי שהשחקן רואה
+  const BUILD = '02.12.26 · 2b4631f'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
   const DEV = /[?&]dev=1/.test(location.search);
   const FAST = /[?&]fast=1/.test(location.search);
   const appEl = document.getElementById('app');
@@ -416,12 +418,11 @@
       '0 0 360 360');
     rings.setAttribute('class', 'map map-rings');
     rings.setAttribute('aria-hidden', 'true');
-    inner.appendChild(rings);
 
     const hero = el('div', 'hero');
     const motto = el('div', 'motto');
     motto.appendChild(el('span', null, 'AUT VIAM INVENIAM AUT FACIAM'));
-    hero.append(el('h1', null, 'קודקוד'), motto);
+    hero.append(el('h1', null, 'קודקוד'), motto, rings); // הכוונת הגדולה (מחשב) צמודה לכותרת משמאל, לא עליה
     inner.appendChild(hero);
 
     const help = el('div', 'help-row');
@@ -446,6 +447,7 @@
     const list = el('div', 'cases-grid' + anim);
     list.append(c, el('div', 'next', 'התיק הבא יתווסף כאן'));
     root.appendChild(list);
+    root.appendChild(el('div', 'version', 'קודקוד ' + VERSION + ' · ' + BUILD));
   }
 
   /* ---------- תדריך ---------- */
