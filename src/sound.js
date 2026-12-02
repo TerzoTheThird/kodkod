@@ -179,6 +179,22 @@
     if (enabled) squelch(LEVEL.squelch);
   }
 
+  // צלילים קטנים של המסך הראשי: 'click' = קליק של מתג, 'open' = קליק ו"קשששש" קצר (פתיחת תיק).
+  // רק כשהקול פועל. בלחיצה הראשונה הדפדפן עוד "מתעורר", אז מנגנים אחרי שהוא מוכן.
+  function ui(kind) {
+    if (!enabled || hushed || !init()) return;
+    const play = function () {
+      if (!enabled || !live()) return;
+      if (kind === 'open') {
+        click(LEVEL.click * 1.3);
+        setTimeout(function () { if (enabled) squelch(LEVEL.squelch * 0.45); }, 90);
+      } else {
+        click(LEVEL.click * 0.8);
+      }
+    };
+    if (ctx.state === 'suspended') ctx.resume().then(play); else play();
+  }
+
   function setEnabled(on) {
     enabled = on;
     if (master && !hushed) master.gain.setTargetAtTime(on ? 1 : 0, now(), 0.05);
@@ -186,7 +202,7 @@
 
   root.KodKodSound = {
     unlock: unlock, setAmbient: setAmbient, rxStart: rxStart, rxEnd: rxEnd, tx: tx,
-    pttDown: pttDown, pttUp: pttUp, setEnabled: setEnabled,
+    pttDown: pttDown, pttUp: pttUp, setEnabled: setEnabled, ui: ui,
     get enabled() { return enabled; },
     get state() { return ctx ? ctx.state : 'none'; },
     get real() { return real; },

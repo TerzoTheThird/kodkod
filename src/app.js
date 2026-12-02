@@ -88,11 +88,11 @@
     navEl.hidden = !show;
     navEl.textContent = '';
     if (!show) return;
-    const b1 = btn(screen === 'cases' ? 'on' : '', 'תיקים', function () { go('cases'); });
+    const b1 = btn(screen === 'cases' ? 'on' : '', 'תיקים', function () { S.ui('click'); go('cases'); });
     b1.prepend(svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'));
-    const b3 = btn(screen === 'wiki' ? 'on' : '', 'Vermilion', function () { openWiki(null); });
+    const b3 = btn(screen === 'wiki' ? 'on' : '', 'Vermilion', function () { S.ui('click'); openWiki(null); });
     b3.prepend(svg('<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M9 7h6M9 11h6"/>'));
-    const b2 = btn(screen === 'journal' ? 'on' : '', 'יומן מפקד', function () { go('journal'); });
+    const b2 = btn(screen === 'journal' ? 'on' : '', 'יומן מפקד', function () { S.ui('click'); go('journal'); });
     b2.prepend(svg('<path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7"/>'));
     navEl.append(b1, b3, b2);
   }
@@ -271,16 +271,121 @@
 
   /* ---------- תיקים ---------- */
 
+  // המסך הראשי "נדלק" כשנכנסים אליו: בפעם הראשונה מאז שהאפליקציה נפתחה במלואו (הכותרת מהבהבת, המוטו
+  // נכתב אות אחרי אות), ובכניסות הבאות רק עלייה קצרה של הרכיבים. ציור מחדש באותו מסך לא מפעיל שוב.
+  let booted = false;
+
+  /* ---------- פס חמ"ל בראש מסך התיקים ----------
+   * שעון (מקומי וזולו), תאריך לועזי ועברי, נורות מצב ומבזק רץ.
+   * השעון מתעדכן כל שנייה בלי לצייר את המסך מחדש (tickHud). */
+
+  // שורות המבזק (Maul אישר 2.12). אסור שירמזו על הקרב שבתיק.
+  const TICKER = [
+    'תיק 01 ממתין לקצין סיוע',
+    'רשת פיקוד ורשת אש: פעילות',
+    'כרטיס הקודים בתוקף',
+    'מען, הזדהות, תוכן, עבור',
+    'מילה לא מוכרת = אמור שנית',
+    'Vermilion פתוח לעיון'
+  ];
+
+  // מספר באותיות (גימטריה): 22 → כ״ב, 787 → תשפ״ז. 15 ו-16 נכתבים ט״ו ו-ט״ז.
+  function gematria(n) {
+    const H = [[400, 'ת'], [300, 'ש'], [200, 'ר'], [100, 'ק'], [90, 'צ'], [80, 'פ'], [70, 'ע'], [60, 'ס'], [50, 'נ'],
+      [40, 'מ'], [30, 'ל'], [20, 'כ'], [10, 'י'], [9, 'ט'], [8, 'ח'], [7, 'ז'], [6, 'ו'], [5, 'ה'], [4, 'ד'], [3, 'ג'], [2, 'ב'], [1, 'א']];
+    let out = '';
+    n = n % 1000;
+    H.forEach(function (h) {
+      while (n >= h[0]) {
+        if (n === 15 || n === 16) { out += 'ט' + (n === 15 ? 'ו' : 'ז'); n = 0; break; }
+        out += h[1]; n -= h[0];
+      }
+    });
+    return out.length > 1 ? out.slice(0, -1) + '״' + out.slice(-1) : out + '׳';
+  }
+  // תאריך עברי מהלוח של הדפדפן (עובד בלי אינטרנט), עם המספרים באותיות
+  let hebrewFmt = null;
+  function hebrewDate(d) {
+    try {
+      if (!hebrewFmt) hebrewFmt = new Intl.DateTimeFormat('he-IL-u-ca-hebrew', { day: 'numeric', month: 'long', year: 'numeric' });
+      return hebrewFmt.formatToParts(d).map(function (x) {
+        return (x.type === 'day' || x.type === 'year') && /^\d+$/.test(x.value) ? gematria(+x.value) : x.value;
+      }).join('');
+    } catch (e) { return ''; }
+  }
+  function tickHud() {
+    const box = document.querySelector('.hud');
+    if (!box) return;
+    const d = new Date();
+    const set = function (k, v) { const n = box.querySelector('[data-hud="' + k + '"]'); if (n && n.textContent !== v) n.textContent = v; };
+    set('local', pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()));
+    set('zulu', pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + 'Z');
+    set('date', pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear());
+    set('hdate', hebrewDate(d));
+  }
+  setInterval(tickHud, 1000);
+  window.addEventListener('online', function () { if (screen === 'cases') draw(); });
+  window.addEventListener('offline', function () { if (screen === 'cases') draw(); });
+
+  function drawHud(root) {
+    const hud = el('div', 'hud');
+    const row = el('div', 'hud-row');
+    const clock = el('div', 'hud-clock');
+    const t = function (k, label) { const w = el('span', 'hud-t'); const b = el('b'); b.dataset.hud = k; w.append(b, el('small', null, label)); return w; };
+    clock.append(t('local', 'מקומי'), t('zulu', 'זולו'));
+    const dates = el('div', 'hud-dates');
+    const d1 = el('span'); d1.dataset.hud = 'date';
+    const d2 = el('span'); d2.dataset.hud = 'hdate';
+    dates.append(d1, el('i', null, '·'), d2);
+
+    // השתקה, כמו 🔊 בדף הקשר (אותה הגדרה, נשמרת)
+    const snd = btn('mini home-snd' + (S.enabled ? '' : ' off'), S.enabled ? '🔊' : '🔇', function () {
+      S.setEnabled(!S.enabled); store.set('kodkod.sound', S.enabled); S.ui('click'); draw();
+    });
+    snd.setAttribute('aria-label', S.enabled ? 'להשתיק' : 'להפעיל קול');
+    row.append(clock, dates, snd);
+
+    const online = navigator.onLine !== false;
+    const played = scenarios.filter(function (x) { return revealed(x.id); }).length;
+    const stat = el('div', 'hud-status');
+    [[online ? 'ok' : 'warn', online ? 'קשר: תקין' : 'קשר: בלי אינטרנט'],
+     ['ok', 'כוננות: שגרה'],
+     ['idle', 'תיקים: ' + scenarios.length + ' · שוחקו: ' + played]].forEach(function (x) {
+      const sp = el('span', 'lamp ' + x[0]); sp.append(el('i'), document.createTextNode(x[1])); stat.appendChild(sp);
+    });
+
+    const tick = el('div', 'ticker');
+    tick.setAttribute('aria-hidden', 'true');
+    tick.appendChild(el('span', 'ticker-tag', 'מבזק'));
+    const track = el('div', 'ticker-track');
+    for (let k = 0; k < 2; k++) { // שני עותקים ברצף: כשהראשון יוצא, השני בדיוק במקומו (לולאה בלי קפיצה)
+      const copy = el('span', 'ticker-copy');
+      TICKER.forEach(function (line) { copy.append(el('span', null, line), el('i', null, '◆')); });
+      track.appendChild(copy);
+    }
+    const win = el('div', 'ticker-win'); win.appendChild(track);
+    tick.appendChild(win);
+
+    hud.append(row, stat, tick);
+    root.appendChild(hud);
+    tickHud();
+  }
+
   function drawCases(root) {
+    const enter = drawnScreen !== 'cases';
+    const anim = enter ? (booted ? ' home-in' : ' home-in home-boot') : '';
+    if (enter) booted = true;
     // החלק העליון: מפה ברקע (רשת, טבעות, כוונת, קו גובה) שנמשכת מאחורי הכותרת ועד הכרטיס, כמו בעיצוב
-    const top = el('div', 'cases-top');
+    drawHud(root);
+    const top = el('div', 'cases-top' + anim);
+    top.appendChild(el('div', 'scan')); // קווי סריקה של צג ישן, ופס בהיר שעובר לאט מלמעלה למטה
     const map = svg(
       '<g stroke="#16241b" stroke-width="2"><path d="M20 0v460M120 0v460M320 0v460M0 60h420M0 160h420M0 360h420"/></g>' +
       '<circle cx="200" cy="70" r="140" stroke="#1f3328" stroke-width="3"/>' +
       '<circle cx="200" cy="68" r="90" stroke="#1f3328" stroke-width="2.5"/>' +
       '<circle cx="196" cy="60" r="46" stroke="#24402f" stroke-width="2"/>' +
-      '<circle cx="196" cy="60" r="33" stroke="#7de3a1" stroke-width="3" stroke-dasharray="10 8"/>' +
-      '<circle cx="196" cy="60" r="7" fill="#7de3a1" stroke="none"/>' +
+      '<circle class="spin" cx="196" cy="60" r="33" stroke="#7de3a1" stroke-width="3" stroke-dasharray="10 8"/>' +
+      '<circle class="dot" cx="196" cy="60" r="7" fill="#7de3a1" stroke="none"/>' +
       '<path d="M196 8v34M196 78v34M144 60h34M214 60h34" stroke="#7de3a1" stroke-width="3"/>' +
       '<path d="M0 258c30-12 60-16 90-8c40 12 70 60 130 85c60 22 130 35 200 57" stroke="#1f3328" stroke-width="3"/>',
       '0 0 420 460');
@@ -305,8 +410,8 @@
       '<circle cx="180" cy="180" r="170" stroke="#1f3328" stroke-width="3"/>' +
       '<circle cx="180" cy="180" r="110" stroke="#1f3328" stroke-width="2.5"/>' +
       '<circle cx="180" cy="180" r="56" stroke="#24402f" stroke-width="2"/>' +
-      '<circle cx="180" cy="180" r="40" stroke="#7de3a1" stroke-width="3" stroke-dasharray="12 9"/>' +
-      '<circle cx="180" cy="180" r="8" fill="#7de3a1" stroke="none"/>' +
+      '<circle class="spin" cx="180" cy="180" r="40" stroke="#7de3a1" stroke-width="3" stroke-dasharray="12 9"/>' +
+      '<circle class="dot" cx="180" cy="180" r="8" fill="#7de3a1" stroke="none"/>' +
       '<path d="M180 118v40M180 202v40M118 180h40M202 180h40" stroke="#7de3a1" stroke-width="3"/>',
       '0 0 360 360');
     rings.setAttribute('class', 'map map-rings');
@@ -314,11 +419,13 @@
     inner.appendChild(rings);
 
     const hero = el('div', 'hero');
-    hero.append(el('h1', null, 'קודקוד'), el('div', 'motto', 'AUT VIAM INVENIAM AUT FACIAM'));
+    const motto = el('div', 'motto');
+    motto.appendChild(el('span', null, 'AUT VIAM INVENIAM AUT FACIAM'));
+    hero.append(el('h1', null, 'קודקוד'), motto);
     inner.appendChild(hero);
 
     const help = el('div', 'help-row');
-    help.appendChild(btn('help', 'צריכים עזרה?', function () { go('welcome'); }));
+    help.appendChild(btn('help', 'צריכים עזרה?', function () { S.ui('click'); go('welcome'); }));
     inner.appendChild(help);
 
     const s = el('div', 'sect');
@@ -335,8 +442,8 @@
     [['תפקיד', scn.seat], ['הקרב', played ? scn.reveal.title : 'נחשף בסיום']].forEach(function (kv) {
       const r = el('div', 'kv'); r.append(el('span', null, kv[0]), el('b', null, kv[1])); c.appendChild(r);
     });
-    c.appendChild(btn('btn', 'פתח תיק ›', function () { go('briefing'); }));
-    const list = el('div', 'cases-grid');
+    c.appendChild(btn('btn', 'פתח תיק ›', function () { S.ui('open'); go('briefing'); }));
+    const list = el('div', 'cases-grid' + anim);
     list.append(c, el('div', 'next', 'התיק הבא יתווסף כאן'));
     root.appendChild(list);
   }

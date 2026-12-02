@@ -81,6 +81,85 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--green); 
 .case .btn { margin-top: 12px; }
 .next { background: var(--bg); border: 1px dashed var(--line2); border-radius: 10px; padding: 26px; text-align: center; color: var(--muted); display: flex; align-items: center; justify-content: center; }
 
+/* מסך תיקים "חי": מכשיר שנדלק.
+ * תמיד: הטבעת המקווקוות בכוונת מסתובבת לאט, הנקודה במרכז פועמת כמו נורה, קווי סריקה ופס בהיר שעובר.
+ * כניסה למסך (.home-in): הרכיבים עולים אחד אחרי השני. פעם ראשונה (.home-boot): הכותרת מהבהבת והמוטו נכתב. */
+.cases-top .spin { transform-box: fill-box; transform-origin: center; animation: spin 40s linear infinite; }
+.cases-top .dot { animation: led 2.6s ease-in-out infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes led { 0%, 100% { opacity: 1; filter: drop-shadow(0 0 4px #7de3a1); } 50% { opacity: .45; filter: none; } }
+.scan { position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+  background: repeating-linear-gradient(to bottom, rgba(125,227,161,.025) 0 1px, transparent 1px 4px); }
+.scan::after { content: ''; position: absolute; inset-inline: 0; top: 0; height: 90px;
+  background: linear-gradient(to bottom, transparent, rgba(125,227,161,.05), transparent);
+  animation: sweep 7s linear infinite; }
+@keyframes sweep { from { top: -90px; } to { top: 100%; } }
+/* פס חמ"ל: שעון ותאריכים, נורות מצב, מבזק רץ */
+.hud { border-bottom: 1px solid var(--line); background: #0b120e; font-size: .8rem; color: var(--muted); }
+.hud-row { display: flex; align-items: center; gap: 6px 14px; padding: 10px 16px 6px; flex-wrap: wrap; }
+.hud-clock { display: flex; gap: 14px; direction: ltr; }
+.hud-t { display: inline-flex; align-items: baseline; gap: 5px; }
+.hud-t b { color: var(--green); font-size: 1.05rem; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+.hud-t:last-child b { color: var(--text); font-size: .95rem; }
+.hud-t small { font-size: .7rem; color: var(--muted); }
+.hud-dates { display: flex; gap: 8px; align-items: baseline; }
+.hud-dates i { font-style: normal; color: var(--line2); }
+.hud-dates [data-hud="date"] { direction: ltr; font-variant-numeric: tabular-nums; }
+.home-snd { margin-inline-start: auto; color: var(--green); border-color: var(--green-dim); padding: 3px 9px; }
+.hud-status { display: flex; gap: 4px 16px; flex-wrap: wrap; padding: 0 16px 8px; font-size: .75rem; }
+.lamp { display: inline-flex; align-items: center; gap: 6px; }
+.lamp i { width: 7px; height: 7px; border-radius: 50%; background: var(--line2); }
+.lamp.ok i { background: var(--green); box-shadow: 0 0 6px var(--green); animation: lamp 3.2s ease-in-out infinite; }
+.lamp.ok:nth-child(2) i { animation-delay: -1.4s; }
+.lamp.warn { color: var(--amber); }
+.lamp.warn i { background: var(--amber); box-shadow: 0 0 6px var(--amber); animation: blink 1s infinite; }
+@keyframes lamp { 0%, 80%, 100% { opacity: 1; } 88% { opacity: .3; } }
+.ticker { display: flex; align-items: stretch; border-top: 1px solid var(--line); font-size: .8rem; overflow: hidden; }
+.ticker-tag { flex: none; background: var(--amber); color: #1a1205; font-weight: bold; padding: 4px 10px; }
+.ticker-win { flex: 1; overflow: hidden; position: relative; }
+.ticker-track { display: flex; width: max-content; padding: 4px 0; animation: ticker 50s linear infinite; }
+.ticker-copy { display: flex; flex: none; color: var(--text); }
+.ticker-copy span { white-space: nowrap; }
+.ticker-copy i { font-style: normal; color: var(--amber); padding: 0 14px; font-size: .6rem; align-self: center; }
+@keyframes ticker { to { transform: translateX(50%); } } /* עברית: הטקסט נכנס משמאל וזז ימינה */
+.home-snd.off { color: var(--muted); border-color: var(--line); }
+.motto span { display: inline-block; }
+
+.home-in .hero h1, .home-in .motto, .home-in .help-row, .home-in .sect, .home-in > .case, .home-in > .next { animation: rise .5s cubic-bezier(.2,.7,.3,1) backwards; }
+.home-in .motto { animation-delay: .08s; }
+.home-in .help-row { animation-delay: .16s; }
+.home-in .sect { animation-delay: .22s; }
+.home-in > .case { animation-delay: .3s; }
+.home-in > .next { animation-delay: .4s; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+
+.home-boot .hero h1 { animation: flicker 1s steps(1) backwards, glow 1.6s ease-out 1s; }
+.home-boot .motto { animation: none; }
+.home-boot .motto span { animation: type 1.3s steps(27) .7s backwards; }
+.home-boot .help-row { animation-delay: 1.6s; }
+.home-boot .sect { animation-delay: 1.7s; }
+.home-boot.cases-grid > .case { animation-delay: 1.8s; }
+.home-boot.cases-grid > .next { animation-delay: 1.9s; }
+@keyframes flicker { 0% { opacity: 0; } 12% { opacity: .8; } 18% { opacity: .1; } 30% { opacity: 1; } 38% { opacity: .3; } 46%, 100% { opacity: 1; } }
+@keyframes glow { from { text-shadow: 0 0 18px rgba(125,227,161,.7); } }
+@keyframes type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* כרטיס התיק: מגיב למעבר עכבר / נגיעה */
+.case { transition: border-color .2s, box-shadow .2s, transform .2s; }
+.case:hover { border-color: var(--green-dim); box-shadow: 0 0 0 1px var(--green-dim), 0 8px 24px rgba(0,0,0,.35); transform: translateY(-2px); }
+.case .btn { transition: box-shadow .2s, transform .1s; }
+.case .btn:hover { box-shadow: 0 0 16px rgba(125,227,161,.35); }
+.case .btn:active { transform: scale(.98); }
+#nav button { transition: color .15s; }
+#nav button:hover { color: var(--text); }
+#nav button.on:hover { color: var(--green); }
+
+@media (prefers-reduced-motion: reduce) {
+  .cases-top .spin, .cases-top .dot, .scan::after, .lamp i, .ticker-track,
+  .home-in .hero h1, .home-in .motto, .home-in .motto span, .home-in .help-row, .home-in .sect, .home-in > .case, .home-in > .next { animation: none; }
+  .case, .case:hover, .case .btn:active { transition: none; transform: none; }
+}
+
 /* סרגל עליון של מסכים רגילים */
 .bar { display: flex; justify-content: space-between; align-items: center; padding: 28px 0 0; color: var(--muted); font-size: .95rem; }
 .bar button { background: none; border: 0; color: var(--muted); padding: 0; }
