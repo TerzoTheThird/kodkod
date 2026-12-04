@@ -81,6 +81,18 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--green); 
 .case .btn { margin-top: 12px; }
 .version { text-align: center; color: var(--line2); font-size: .7rem; padding: 22px 20px 4px; direction: rtl; }
 .next { background: var(--bg); border: 1px dashed var(--line2); border-radius: 10px; padding: 26px; text-align: center; color: var(--muted); display: flex; align-items: center; justify-content: center; }
+/* הודעת ערפל החד פעמית (Maul, 4.12) */
+.teaser { position: fixed; inset: 0; z-index: 50; background: rgba(4, 8, 12, .78); display: flex; align-items: center; justify-content: center; padding: 20px; animation: tz-in .35s ease-out; }
+.teaser.out { opacity: 0; transition: opacity .25s; }
+.teaser-card { position: relative; background: #07121a; border: 1px solid #5cc8ff; border-radius: 12px; padding: 54px 40px 50px; max-width: 520px; width: 100%; text-align: center; box-shadow: 0 0 40px rgba(92, 200, 255, .25), inset 0 0 30px rgba(92, 200, 255, .08); animation: tz-pop .5s cubic-bezier(.2,.7,.3,1.2); }
+.teaser-text { color: #5cc8ff; font-size: clamp(1.6rem, 6vw, 2.4rem); font-weight: 700; letter-spacing: .06em; text-shadow: 0 0 14px rgba(92, 200, 255, .6); animation: tz-glow 2.4s ease-in-out infinite; }
+.teaser-x { position: absolute; top: 10px; inset-inline-start: 12px; background: none; border: 0; color: #5cc8ff; font-size: 1.2rem; padding: 6px 10px; cursor: pointer; opacity: .8; }
+.teaser-x:hover, .teaser-x:focus-visible { opacity: 1; }
+@keyframes tz-in { from { opacity: 0; } }
+@keyframes tz-pop { from { opacity: 0; transform: scale(.85); } }
+@keyframes tz-glow { 50% { text-shadow: 0 0 24px rgba(92, 200, 255, .9); } }
+@media (prefers-reduced-motion: reduce) { .teaser, .teaser-card, .teaser-text { animation: none; } }
+.next.soon { color: #5cc8ff; border-color: #5cc8ff; font-weight: 600; letter-spacing: .04em; text-shadow: 0 0 10px rgba(92, 200, 255, .45); } /* Maul, 4.12 */
 
 /* מסך תיקים "חי": מכשיר שנדלק.
  * תמיד: הטבעת המקווקוות בכוונת מסתובבת לאט, הנקודה במרכז פועמת כמו נורה, קווי סריקה ופס בהיר שעובר.
