@@ -1,0 +1,189 @@
+/* ערפל: אגף בתוך קודקוד. השפה מהעיצוב של Maul (A2-topo, "תמונת מצב"): כחול-לילה, קווי גובה, כחול לכוחותינו, כתום/אדום לאויב. */
+:root {
+  --bg: #0a1018; --panel: #0d1620; --line: #1d2e3f; --text: #cfe0ee; --bright: #e4eef6; --muted: #9fb4c6; --dim: #7f9ab0;
+  --ours: #5cc8ff; --unconf: #ffb84d; --conf: #ff7a68; --btnLine: #35506a;
+  --mono: 'IBM Plex Mono', 'Heebo', monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #05080c; }
+body { display: flex; justify-content: center; font-family: 'Heebo', system-ui, sans-serif; color: var(--text); overflow: hidden; }
+.phone { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; background: var(--bg); overflow: hidden; padding-top: env(safe-area-inset-top); }
+.mono { font-family: var(--mono); direction: ltr; unicode-bidi: isolate; }
+header { height: 50px; flex: none; padding: 0 12px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); }
+header b { font-size: 16px; color: var(--bright); flex: 1; }
+header b small { font-weight: 400; color: var(--muted); font-size: 13px; }
+header .mono { font-size: 14px; color: var(--bright); }
+.back { color: var(--muted); text-decoration: none; font-size: 13px; padding: 8px 8px 8px 0; }
+.back:hover, .back:focus-visible { color: var(--ours); }
+
+.staff { flex: none; display: flex; gap: 6px; padding: 7px 10px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.staff::-webkit-scrollbar { display: none; }
+.who { flex: none; height: 34px; padding: 0 11px; display: flex; align-items: center; gap: 6px; border: 1px solid var(--btnLine); border-radius: 17px; background: var(--panel); color: var(--text); font: 500 12px 'Heebo', sans-serif; cursor: pointer; }
+.who small { color: var(--dim); font-size: 11px; }
+.who.on { border-color: var(--ours); }
+.badge { min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--ours); color: #06121c; font: 700 10px/17px var(--mono); text-align: center; }
+
+.mapwrap { flex: 1; min-height: 0; position: relative; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.mapwrap.grabbing { cursor: grabbing; }
+.mapwrap svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#edge { pointer-events: none; }
+.tools { position: absolute; top: 22px; left: 8px; right: 30px; display: flex; flex-wrap: wrap; gap: 5px; }
+.tbtn { height: 30px; min-width: 30px; padding: 0 9px; border: 1px solid var(--btnLine); border-radius: 2px; background: var(--panel); color: var(--text); font: 500 12px 'Heebo', sans-serif; cursor: pointer; }
+.tbtn[aria-pressed="true"] { border-color: var(--ours); color: var(--ours); }
+.tbtn[data-t="truth"][aria-pressed="true"] { border-color: var(--conf); color: var(--conf); }
+.zoom { position: absolute; bottom: 30px; left: 10px; display: flex; flex-direction: column; gap: 6px; }
+.zoom .tbtn { width: 38px; height: 38px; padding: 0; font-size: 18px; }
+.toast { position: absolute; top: 60px; left: 12px; right: 30px; padding: 10px 12px; background: #0d2a1a; border: 1px solid #7de3a1; color: #c9f5d8; border-radius: 2px; font-size: 14px; }
+
+.panel { flex: none; padding: 9px 12px 12px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); background: var(--panel); padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+.info { min-height: 36px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 2px; background: var(--bg); font-size: 13px; line-height: 1.45; }
+.info .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.info .acts button { height: 32px; padding: 0 10px; border: 1px solid var(--btnLine); border-radius: 2px; background: transparent; color: var(--text); font: 500 12px 'Heebo', sans-serif; cursor: pointer; }
+.speed { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.speed button { height: 32px; min-width: 40px; padding: 0 8px; border: 1px solid var(--btnLine); border-radius: 2px; background: transparent; color: var(--text); font: 500 12px var(--mono); cursor: pointer; }
+.speed button.on { border-color: var(--ours); color: var(--ours); }
+.speed .new { margin-inline-start: auto; font-family: 'Heebo', sans-serif; }
+.speed .new.sure { border-color: var(--conf); color: var(--conf); }
+.tx { display: block; width: 100%; text-align: start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 2px; background: var(--bg); color: inherit; font: inherit; cursor: pointer; }
+.tx .h { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+.tx .b { display: block; font-size: 14px; color: var(--bright); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; height: 58%; display: flex; flex-direction: column; background: var(--panel); border-top: 1px solid var(--btnLine); box-shadow: 0 -12px 30px rgba(0,0,0,.5); transform: translateY(105%); transition: transform .22s ease; z-index: 5; padding-bottom: env(safe-area-inset-bottom); }
+.sheet.on { transform: none; }
+.sh-h { flex: none; display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-bottom: 1px solid var(--line); }
+.sh-h .nm { font-weight: 700; color: var(--bright); font-size: 15px; }
+.sh-h .sub { font-size: 11px; color: var(--muted); }
+.sh-h .x { margin-inline-start: auto; width: 38px; height: 38px; border: 1px solid var(--btnLine); border-radius: 2px; background: transparent; color: var(--text); font-size: 16px; cursor: pointer; }
+.msgs { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.m { max-width: 84%; padding: 7px 10px; border-radius: 2px; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.m.them { align-self: flex-start; background: var(--bg); border: 1px solid var(--line); }
+.m.me { align-self: flex-end; background: #12324a; }
+.m .w { display: block; font-size: 11px; color: var(--ours); font-weight: 500; }
+.m .t { display: block; font: 10px var(--mono); color: var(--dim); margin-top: 3px; direction: ltr; text-align: left; }
+.m .nc { color: var(--ours); cursor: pointer; text-decoration: underline dotted; }
+.empty { color: var(--dim); font-size: 13px; text-align: center; padding: 20px; }
+.send { flex: none; display: flex; gap: 8px; padding: 8px 12px 12px; border-top: 1px solid var(--line); }
+.send input { flex: 1; min-width: 0; height: 44px; padding: 0 10px; border: 1px solid var(--btnLine); border-radius: 2px; background: var(--bg); color: var(--bright); font: 16px 'Heebo', sans-serif; }
+.send input:focus { outline: 1px solid var(--ours); }
+.send button { height: 44px; padding: 0 16px; border: 0; border-radius: 2px; background: var(--ours); color: #06121c; font: 700 14px 'Heebo', sans-serif; cursor: pointer; }
+
+.brief, .loading { position: absolute; inset: 0; z-index: 10; background: rgba(5, 8, 12, .92); display: flex; align-items: center; justify-content: center; padding: 18px; }
+.brief[hidden], .loading[hidden] { display: none; }
+.loading { color: var(--muted); font-size: 14px; }
+.brief .card { max-width: 440px; width: 100%; background: var(--panel); border: 1px solid var(--btnLine); padding: 22px 20px; border-radius: 2px; max-height: 100%; overflow-y: auto; }
+.brief h1 { margin: 0 0 6px; font-size: 34px; color: var(--ours); letter-spacing: .04em; }
+.brief .lead { color: var(--bright); font-size: 16px; line-height: 1.5; margin: 0 0 12px; }
+.brief ul { margin: 0 0 16px; padding-inline-start: 18px; font-size: 14px; line-height: 1.55; }
+.brief li { margin-bottom: 6px; }
+.brief .go { width: 100%; height: 48px; border: 0; border-radius: 2px; background: var(--ours); color: #06121c; font: 700 16px 'Heebo', sans-serif; cursor: pointer; }
+.brief .browser { margin: 0 0 12px; padding: 8px 10px; border: 1px solid var(--unconf); color: var(--unconf); font-size: 14px; border-radius: 2px; }
+.brief .fine { font-size: 12px; color: var(--dim); margin: 10px 0 0; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--ours); outline-offset: 1px; }
+body.night .phone { filter: brightness(.82); }
+@media (prefers-reduced-motion: reduce) { .sheet { transition: none; } }
+/* מסך רחב (מחשב, טאבלט לרוחב, וגם טלפון לרוחב: שם השיחה מלמטה השאירה 97 פיקסלים של מפה): המפה על כל המסך, השיחה נפתחת בצד ולא מלמטה, והפאנל בשורה אחת */
+@media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
+  .phone { --shW: min(400px, 46vw); }
+  .sheet { top: calc(99px + env(safe-area-inset-top)); bottom: 0; left: auto; right: 0; height: auto; width: var(--shW); border-top: 0; border-left: 1px solid var(--btnLine); box-shadow: -12px 0 30px rgba(0,0,0,.5); transform: translateX(105%); }
+  .sheet.on { transform: none; }
+  .panel { flex-direction: row; align-items: center; gap: 12px; }
+  .panel .info { flex: 1.3; min-width: 0; }
+  .panel .speed { flex: none; }
+  .panel .tx { flex: 1; min-width: 0; }
+  .tools { right: 30px; left: auto; }
+  .zoom { left: 14px; bottom: 34px; }
+  .msgs .m { font-size: 15px; }
+  /* כשהשיחה פתוחה בצד היא כיסתה את כפתורי המפה ואת חצי הפאנל (5.12) */
+  .phone.chatting .tools { right: calc(var(--shW) + 30px); }
+  .phone.chatting .feed { right: calc(var(--shW) + 30px); }
+  .phone.chatting .panel { padding-right: calc(var(--shW) + 12px); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  header { height: 40px; }
+  .sheet { top: 89px; }
+  .panel { padding-top: 6px; padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  .panel .info { min-height: 0; padding: 4px 8px; }
+  .tx { padding: 4px 8px; }
+  .phone.chatting .panel { flex-wrap: wrap; gap: 6px; }
+  .phone.chatting .panel .info { flex: 1 1 100%; }
+  .phone.chatting .tx { display: none; }
+}
+.hp { width: 34px; height: 30px; border: 1px solid var(--btnLine); border-radius: 2px; background: transparent; color: var(--text); font-size: 13px; cursor: pointer; }
+.phone.paused .hp { border-color: var(--unconf); color: var(--unconf); }
+.phone.paused #clock { color: var(--unconf); }
+
+/* שמירה ו-🚩 (save.js, 5.12) */
+.flagbtn { height: 32px; min-width: 36px; border: 1px solid var(--btnLine); border-radius: 2px; background: transparent; font-size: 15px; cursor: pointer; filter: grayscale(.6); }
+.flagbtn:hover { filter: none; }
+.m .fl { margin-inline-start: 8px; cursor: pointer; opacity: .35; font-size: 11px; filter: grayscale(1); }
+.m .fl:hover, .m .fl.on { opacity: 1; filter: none; }
+.brief .fresh { width: 100%; height: 40px; margin-top: 8px; border: 1px solid var(--btnLine); border-radius: 2px; background: transparent; color: var(--text); font: 500 14px 'Heebo', sans-serif; cursor: pointer; }
+.fmodal { position: absolute; inset: 0; z-index: 20; background: rgba(5, 8, 12, .85); display: none; align-items: center; justify-content: center; padding: 18px; }
+.fmodal.on { display: flex; }
+.fmodal .card { max-width: 420px; width: 100%; background: var(--panel); border: 1px solid var(--btnLine); padding: 16px; border-radius: 2px; }
+.fmodal .q { color: var(--bright); font-size: 15px; line-height: 1.45; margin-bottom: 10px; overflow-wrap: anywhere; }
+.fmodal textarea { width: 100%; box-sizing: border-box; background: var(--bg); color: var(--text); border: 1px solid var(--btnLine); border-radius: 2px; padding: 8px; font: 15px 'Heebo', sans-serif; resize: vertical; }
+.fmodal .row { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+.fmodal .row button { height: 38px; padding: 0 14px; border: 1px solid var(--btnLine); border-radius: 2px; background: transparent; color: var(--text); font: 500 14px 'Heebo', sans-serif; cursor: pointer; }
+.fmodal .row .ok { background: var(--ours); color: #06121c; border-color: var(--ours); font-weight: 700; }
+.fmodal .row.sub { font-size: 12px; color: var(--muted); justify-content: space-between; }
+.fmodal .row.sub button { height: 30px; font-size: 12px; }
+
+/* ייעוד בלחיצה (5.12) */
+.tags { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 7px 14px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.tags[hidden] { display: none; }
+.tags button { height: 28px; padding: 0 10px; border: 1px solid var(--btnLine); border-radius: 2px; background: transparent; color: var(--text); font: 500 12px 'Heebo', sans-serif; cursor: pointer; }
+.tags button.on { border-color: var(--ours); color: var(--ours); }
+.tags button.wait { border-style: dashed; opacity: .75; }
+.tags.care button { border-color: #6a4a2a; color: #ffcf87; }
+.tags.care button:hover { border-color: #ffb84d; }
+
+/* פסי גלילה בצבעי המשחק (Maul, 5.12): במקום הלבן של הדפדפן. כרום/אדג'/פיירפוקס: scrollbar-color; ספארי: webkit */
+* { scrollbar-width: thin; scrollbar-color: var(--btnLine) transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: var(--btnLine); border-radius: 4px; border: 2px solid var(--bg); }
+*::-webkit-scrollbar-thumb:hover { background: var(--ours); }
+*::-webkit-scrollbar-corner { background: transparent; }
+
+/* אירועים חיים (6.12): קו מסלול צועד, יומן אירועים על המפה, מקרא */
+.march { animation: march .9s linear infinite; }
+@keyframes march { to { stroke-dashoffset: -9; } }
+@media (prefers-reduced-motion: reduce) { .march { animation: none; } }
+.feed { position: absolute; right: 30px; bottom: 26px; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; max-width: min(320px, calc(100% - 90px)); pointer-events: none; }
+.feed[hidden] { display: none; }
+.feed li { display: flex; gap: 8px; align-items: baseline; padding: 4px 9px; background: rgba(10, 16, 24, .82); border-inline-start: 2px solid var(--muted); font-size: 12.5px; color: var(--text); line-height: 1.35; }
+.feed li .mono { font-size: 11px; color: var(--dim); flex: none; }
+.feed li.hit { border-color: var(--conf); }
+.feed li.fire { border-color: var(--unconf); }
+.feed li.ours { border-color: var(--ours); }
+.feed li.win { border-color: #7de3a1; }
+.feed li:first-child { color: var(--bright); }
+.legend { position: absolute; top: 60px; left: 8px; width: 250px; padding: 10px 12px; background: rgba(13, 22, 32, .95); border: 1px solid var(--btnLine); font-size: 12.5px; line-height: 1.4; display: flex; flex-direction: column; gap: 6px; z-index: 2; }
+.legend[hidden] { display: none; }
+.legend div { display: flex; align-items: center; gap: 8px; }
+.mapwrap .legend svg { position: static; width: 24px; height: 22px; flex: none; overflow: hidden; }
+.legend svg text { font-family: 'Heebo', sans-serif; }
+.legend p { margin: 2px 0 0; color: var(--dim); font-size: 11.5px; }
+#legBtn[aria-expanded="true"] { border-color: var(--ours); color: var(--ours); }
+@media (max-width: 600px) {
+  .legend { top: 96px; }
+  .feed { bottom: 22px; }
+  .feed li:nth-child(n+3) { display: none; }
+  .feed li { font-size: 12px; padding: 3px 8px; }
+}
+
+/* התראות (6.12, Maul: "כל פעם שכוח מגיע או ששולחים לי הודעה") */
+.notifs { position: fixed; top: 100px; left: 50%; transform: translateX(-50%); width: min(420px, calc(100vw - 24px)); z-index: 60; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+.notif { pointer-events: auto; display: block; width: 100%; text-align: start; padding: 8px 12px; background: var(--panel); border: 1px solid var(--btnLine); border-inline-start: 4px solid var(--ours); border-radius: 3px; box-shadow: 0 8px 24px #000a; color: var(--text); font: 13px/1.45 'Heebo', sans-serif; cursor: pointer; animation: notifIn .22s ease-out; }
+.notif .h { display: flex; gap: 8px; align-items: baseline; margin-bottom: 2px; }
+.notif .h b { color: var(--bright); font-size: 13px; }
+.notif .h small { color: var(--muted); font-size: 11px; }
+.notif .h .mono { margin-inline-start: auto; color: var(--dim); font-size: 11px; }
+.notif .b { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.notif.arr { border-inline-start-color: #7de3a1; }
+.notif.alarm { border-inline-start-color: var(--conf); background: #1d1212; }
+.notif.out { opacity: 0; transform: translateY(-6px); transition: opacity .3s, transform .3s; }
+@keyframes notifIn { from { opacity: 0; transform: translateY(-10px); } }
+#bellBtn[aria-pressed="false"] { opacity: .4; }
+@media (prefers-reduced-motion: reduce) { .notif { animation: none; } }

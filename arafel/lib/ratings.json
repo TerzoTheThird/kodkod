@@ -1,0 +1,931 @@
+{
+ "deputy|close|אל תאכזב אותי": {
+  "kind": "close",
+  "moods": [
+   "angry"
+  ],
+  "orig": "אל תאכזב אותי",
+  "r": "good",
+  "singular": false,
+  "sits": [
+   "casualties",
+   "contact"
+  ],
+  "text": "אל תאכזב אותי",
+  "who": "סקונדו"
+ },
+ "deputy|close|מספיק": {
+  "kind": "close",
+  "moods": [
+   "angry"
+  ],
+  "note": "לא קשור",
+  "orig": "מספיק",
+  "r": "bad",
+  "singular": false,
+  "text": "מספיק",
+  "who": "סקונדו"
+ },
+ "deputy|close|סיימנו פה": {
+  "kind": "close",
+  "moods": [
+   "angry"
+  ],
+  "note": "לא מרגיש קשור",
+  "orig": "סיימנו פה",
+  "r": "bad",
+  "singular": false,
+  "sits": [
+   "done"
+  ],
+  "text": "סיימנו פה",
+  "who": "סקונדו"
+ },
+ "deputy|close|תדאג שזה יבוצע": {
+  "kind": "close",
+  "note": "\"יטופל\" במקום \"יבוצע\"",
+  "orig": "תדאג שזה יבוצע",
+  "r": "bad",
+  "singular": false,
+  "text": "תדאג שזה יבוצע",
+  "who": "סקונדו"
+ },
+ "deputy|close|תדאג שזה יטופל": {
+  "kind": "close",
+  "moods": [
+   "stressed",
+   "angry",
+   "tired"
+  ],
+  "orig": "תדאג שזה יטופל",
+  "r": "good",
+  "singular": false,
+  "sits": [
+   "casualties"
+  ],
+  "text": "תדאג שזה יטופל",
+  "who": "סקונדו"
+ },
+ "deputy|close|תתעסק עם זה": {
+  "kind": "close",
+  "moods": [
+   "angry",
+   "good"
+  ],
+  "orig": "תתעסק עם זה",
+  "r": "good",
+  "singular": false,
+  "sits": [
+   "casualties"
+  ],
+  "text": "תתעסק עם זה",
+  "who": "סקונדו"
+ },
+ "deputy|open|אני צריך את הנוכחות שלך": {
+  "kind": "open",
+  "moods": [
+   "stressed",
+   "angry"
+  ],
+  "orig": "אני צריך את הנוכחות שלך",
+  "r": "good",
+  "singular": false,
+  "sits": [
+   "casualties",
+   "contact"
+  ],
+  "text": "אני צריך את הנוכחות שלך",
+  "who": "סקונדו"
+ },
+ "deputy|open|אתה ער ילד?": {
+  "kind": "open",
+  "moods": [
+   "good",
+   "tired"
+  ],
+  "orig": "אתה ער ילד?",
+  "r": "good",
+  "singular": false,
+  "sits": [
+   "contact",
+   "casualties",
+   "done"
+  ],
+  "text": "אתה ער ילד?",
+  "who": "סקונדו"
+ },
+ "fact|ammo|אנחנו נמוכים בתחמושת": {
+  "example": "אנחנו נמוכים בתחמושת",
+  "kind": "fact",
+  "part": "ammo",
+  "r": "good",
+  "tpl": "אנחנו נמוכים בתחמושת"
+ },
+ "fact|ammo|התחמושת מתחילה להיגמר": {
+  "example": "התחמושת מתחילה להיגמר",
+  "kind": "fact",
+  "part": "ammo",
+  "r": "good",
+  "tpl": "התחמושת מתחילה להיגמר"
+ },
+ "fact|ammo|התחמושת נמוכה": {
+  "example": "התחמושת נמוכה",
+  "kind": "fact",
+  "part": "ammo",
+  "r": "good",
+  "tpl": "התחמושת נמוכה"
+ },
+ "fact|contact|אנחנו בקרב ב{P}": {
+  "example": "אנחנו בקרב בואדי סלע",
+  "kind": "fact",
+  "part": "contact",
+  "r": "good",
+  "tpl": "אנחנו בקרב ב{P}"
+ },
+ "fact|contact|האויב ב{P}, יש מגע": {
+  "example": "האויב בואדי סלע, יש מגע",
+  "kind": "fact",
+  "part": "contact",
+  "r": "good",
+  "tpl": "האויב ב{P}, יש מגע"
+ },
+ "fact|contact|יורים עלינו מ{P}": {
+  "example": "יורים עלינו מואדי סלע",
+  "kind": "fact",
+  "part": "contact",
+  "r": "good",
+  "tpl": "יורים עלינו מ{P}"
+ },
+ "fact|contact|יש לנו מגע ב{P}": {
+  "example": "יש לנו מגע בואדי סלע",
+  "kind": "fact",
+  "part": "contact",
+  "r": "good",
+  "tpl": "יש לנו מגע ב{P}"
+ },
+ "fact|contact|יש מגע עם האויב ב{P}": {
+  "example": "יש מגע עם האויב בואדי סלע",
+  "kind": "fact",
+  "part": "contact",
+  "r": "good",
+  "tpl": "יש מגע עם האויב ב{P}"
+ },
+ "fact|contact|נתקלנו באויב ב{P}": {
+  "example": "נתקלנו באויב בואדי סלע",
+  "kind": "fact",
+  "part": "contact",
+  "r": "good",
+  "tpl": "נתקלנו באויב ב{P}"
+ },
+ "fact|contact|פתחו עלינו באש מ{P}": {
+  "example": "פתחו עלינו באש מואדי סלע",
+  "kind": "fact",
+  "part": "contact",
+  "r": "good",
+  "tpl": "פתחו עלינו באש מ{P}"
+ },
+ "fact|count|[סופר/סופרת] {N} {X}": {
+  "example": "סופר 8 חמושים",
+  "kind": "fact",
+  "part": "count",
+  "r": "good",
+  "tpl": "[סופר/סופרת] {N} {X}"
+ },
+ "fact|count|{N} {X}": {
+  "example": "8 חמושים",
+  "kind": "fact",
+  "part": "count",
+  "r": "good",
+  "tpl": "{N} {X}"
+ },
+ "fact|count|אני [רואה/רואה] {N} {X}": {
+  "example": "אני רואה 8 מחבלים",
+  "kind": "fact",
+  "part": "count",
+  "r": "good",
+  "tpl": "אני [רואה/רואה] {N} {X}"
+ },
+ "fact|count|הם {N} {X}": {
+  "example": "הם 8 אויבים",
+  "kind": "fact",
+  "part": "count",
+  "r": "good",
+  "tpl": "הם {N} {X}"
+ },
+ "fact|count|זיהיתי {N} {X}": {
+  "example": "זיהיתי 8 מחבלים",
+  "kind": "fact",
+  "part": "count",
+  "r": "good",
+  "tpl": "זיהיתי {N} {X}"
+ },
+ "fact|count|יש שם {N} {X}": {
+  "example": "יש שם 8 אויבים",
+  "kind": "fact",
+  "part": "count",
+  "r": "good",
+  "tpl": "יש שם {N} {X}"
+ },
+ "fact|fatigue|החבר'ה גמורים": {
+  "example": "החבר'ה גמורים",
+  "kind": "fact",
+  "part": "fatigue",
+  "r": "good",
+  "tpl": "החבר'ה גמורים"
+ },
+ "fact|fatigue|החבר'ה עייפים מאוד": {
+  "example": "החבר'ה עייפים מאוד",
+  "kind": "fact",
+  "part": "fatigue",
+  "r": "good",
+  "tpl": "החבר'ה עייפים מאוד"
+ },
+ "fact|fatigue|הכוח מותש": {
+  "example": "הכוח מותש",
+  "kind": "fact",
+  "part": "fatigue",
+  "r": "good",
+  "tpl": "הכוח מותש"
+ },
+ "fact|holding|אנחנו מחזיקים ב{P}": {
+  "example": "אנחנו מחזיקים בצומת הברושים",
+  "kind": "fact",
+  "part": "holding",
+  "r": "good",
+  "tpl": "אנחנו מחזיקים ב{P}"
+ },
+ "fact|holding|מחזיקים ב{P}": {
+  "example": "מחזיקים בצומת הברושים",
+  "kind": "fact",
+  "part": "holding",
+  "r": "good",
+  "tpl": "מחזיקים ב{P}"
+ },
+ "fact|holding|מתבצרים ב{P}": {
+  "example": "מתבצרים בצומת הברושים",
+  "kind": "fact",
+  "part": "holding",
+  "r": "good",
+  "tpl": "מתבצרים ב{P}"
+ },
+ "fact|mission|המשימה בוצעה": {
+  "example": "המשימה בוצעה",
+  "kind": "fact",
+  "part": "mission",
+  "r": "good",
+  "tpl": "המשימה בוצעה"
+ },
+ "fact|mission|המשימה הושלמה": {
+  "example": "המשימה הושלמה",
+  "kind": "fact",
+  "part": "mission",
+  "r": "good",
+  "tpl": "המשימה הושלמה"
+ },
+ "fact|mission|השלמנו את המשימה": {
+  "example": "השלמנו את המשימה",
+  "kind": "fact",
+  "part": "mission",
+  "r": "good",
+  "tpl": "השלמנו את המשימה"
+ },
+ "fact|mission|סיימנו את המשימה": {
+  "example": "סיימנו את המשימה",
+  "kind": "fact",
+  "part": "mission",
+  "r": "good",
+  "tpl": "סיימנו את המשימה"
+ },
+ "fact|time|התחיל לפני {M} דקות": {
+  "example": "התחיל לפני 10 דקות",
+  "kind": "fact",
+  "part": "time",
+  "r": "good",
+  "tpl": "התחיל לפני {M} דקות"
+ },
+ "fact|time|זה התחיל לפני {M} דקות": {
+  "example": "זה התחיל לפני 10 דקות",
+  "kind": "fact",
+  "part": "time",
+  "r": "good",
+  "tpl": "זה התחיל לפני {M} דקות"
+ },
+ "fact|time|כבר {M} דקות": {
+  "example": "כבר 10 דקות",
+  "kind": "fact",
+  "part": "time",
+  "r": "good",
+  "tpl": "כבר {M} דקות"
+ },
+ "fact|time|מלפני {M} דקות": {
+  "example": "מלפני 10 דקות",
+  "kind": "fact",
+  "part": "time",
+  "r": "good",
+  "tpl": "מלפני {M} דקות"
+ },
+ "fact|wounded1|יש לנו פצוע אחד": {
+  "example": "יש לנו פצוע אחד",
+  "kind": "fact",
+  "part": "wounded1",
+  "r": "good",
+  "tpl": "יש לנו פצוע אחד"
+ },
+ "fact|wounded1|יש פצוע אחד": {
+  "example": "יש פצוע אחד",
+  "kind": "fact",
+  "part": "wounded1",
+  "r": "good",
+  "tpl": "יש פצוע אחד"
+ },
+ "fact|wounded1|נפגע אחד אצלנו": {
+  "example": "נפגע אחד אצלנו",
+  "kind": "fact",
+  "part": "wounded1",
+  "r": "good",
+  "tpl": "נפגע אחד אצלנו"
+ },
+ "fact|wounded1|פצוע אחד אצלנו": {
+  "example": "פצוע אחד אצלנו",
+  "kind": "fact",
+  "part": "wounded1",
+  "r": "good",
+  "tpl": "פצוע אחד אצלנו"
+ },
+ "fact|woundedN|{N} פצועים אצלנו": {
+  "example": "שני פצועים אצלנו",
+  "kind": "fact",
+  "part": "woundedN",
+  "r": "good",
+  "tpl": "{N} פצועים אצלנו"
+ },
+ "fact|woundedN|יש {N} פצועים": {
+  "example": "יש שני פצועים",
+  "kind": "fact",
+  "part": "woundedN",
+  "r": "good",
+  "tpl": "יש {N} פצועים"
+ },
+ "fact|woundedN|יש לנו {N} פצועים": {
+  "example": "יש לנו שני פצועים",
+  "kind": "fact",
+  "part": "woundedN",
+  "r": "good",
+  "tpl": "יש לנו {N} פצועים"
+ },
+ "p1|close|זזתי": {
+  "kind": "close",
+  "moods": [
+   "stressed",
+   "good",
+   "angry"
+  ],
+  "orig": "זזתי",
+  "r": "good",
+  "singular": false,
+  "sits": [
+   "casualties",
+   "done",
+   "contact"
+  ],
+  "text": "זזתי",
+  "who": "אלפא"
+ },
+ "p1|close|יאללה": {
+  "kind": "close",
+  "moods": [
+   "good"
+  ],
+  "orig": "יאללה",
+  "r": "bad",
+  "singular": false,
+  "text": "יאללה",
+  "who": "אלפא"
+ },
+ "p1|close|נדבר": {
+  "kind": "close",
+  "moods": [
+   "good",
+   "stressed",
+   "tired"
+  ],
+  "orig": "נדבר",
+  "r": "good",
+  "singular": false,
+  "sits": [
+   "casualties",
+   "contact",
+   "done"
+  ],
+  "text": "נדבר",
+  "who": "אלפא"
+ },
+ "p1|close|סגור": {
+  "kind": "close",
+  "moods": [
+   "good",
+   "stressed"
+  ],
+  "note": "זה לא עניין סגור",
+  "orig": "סגור",
+  "r": "bad",
+  "singular": false,
+  "sits": [
+   "done"
+  ],
+  "text": "סגור",
+  "who": "אלפא"
+ },
+ "p1|open|דחוף": {
+  "kind": "open",
+  "moods": [
+   "angry",
+   "stressed"
+  ],
+  "orig": "דחוף",
+  "r": "good",
+  "singular": false,
+  "sits": [
+   "contact",
+   "casualties"
+  ],
+  "text": "דחוף",
+  "who": "אלפא"
+ },
+ "p1|open|היי": {
+  "kind": "open",
+  "moods": [
+   "good",
+   "stressed",
+   "tired",
+   "angry"
+  ],
+  "orig": "היי",
+  "r": "good",
+  "singular": false,
+  "sits": [
+   "contact",
+   "casualties",
+   "done"
+  ],
+  "text": "היי",
+  "who": "אלפא"
+ },
+ "p1|open|מי פה?": {
+  "kind": "open",
+  "moods": [
+   "good",
+   "stressed",
+   "angry"
+  ],
+  "orig": "מי פה?",
+  "r": "good",
+  "singular": false,
+  "sits": [
+   "casualties"
+  ],
+  "text": "מי פה?",
+  "who": "אלפא"
+ },
+ "p1|open|מי פה?|יחיד": {
+  "kind": "open",
+  "moods": [
+   "good",
+   "stressed"
+  ],
+  "orig": "מי פה?",
+  "r": "good",
+  "singular": true,
+  "sits": [
+   "casualties"
+  ],
+  "text": "אתה פה?",
+  "who": "אלפא"
+ },
+ "p1|open|שאלה": {
+  "kind": "open",
+  "moods": [
+   "stressed",
+   "angry"
+  ],
+  "note": "זאת לא שאלה.",
+  "orig": "שאלה",
+  "r": "bad",
+  "singular": false,
+  "text": "שאלה",
+  "who": "אלפא"
+ },
+ "p1|open|שומעים?": {
+  "kind": "open",
+  "moods": [
+   "good",
+   "stressed",
+   "tired",
+   "angry"
+  ],
+  "orig": "שומעים?",
+  "r": "good",
+  "singular": false,
+  "sits": [
+   "contact",
+   "casualties"
+  ],
+  "text": "שומעים?",
+  "who": "אלפא"
+ },
+ "p1|open|שומעים?|יחיד": {
+  "kind": "open",
+  "moods": [
+   "good",
+   "stressed",
+   "angry",
+   "tired"
+  ],
+  "orig": "שומעים?",
+  "r": "good",
+  "singular": true,
+  "sits": [
+   "contact",
+   "casualties"
+  ],
+  "text": "שומע?",
+  "who": "אלפא"
+ },
+ "p2|close|בהצלחה": {
+  "kind": "close",
+  "moods": [
+   "angry"
+  ],
+  "note": "לא קשור",
+  "orig": "בהצלחה",
+  "r": "bad",
+  "singular": false,
+  "text": "בהצלחה",
+  "who": "קמולוס"
+ },
+ "p2|close|טוב ביי": {
+  "kind": "close",
+  "moods": [
+   "stressed",
+   "angry"
+  ],
+  "orig": "טוב ביי",
+  "singular": false,
+  "sits": [
+   "contact",
+   "casualties"
+  ],
+  "text": "טוב ביי",
+  "who": "קמולוס"
+ },
+ "p2|close|נתראה": {
+  "kind": "close",
+  "moods": [
+   "good",
+   "tired"
+  ],
+  "orig": "נתראה",
+  "r": "good",
+  "singular": false,
+  "sits": [
+   "contact",
+   "casualties",
+   "done"
+  ],
+  "text": "נתראה",
+  "who": "קמולוס"
+ },
+ "p2|close|צ'או": {
+  "kind": "close",
+  "moods": [
+   "good"
+  ],
+  "orig": "צ'או",
+  "r": "good",
+  "singular": false,
+  "sits": [
+   "done"
+  ],
+  "text": "צ'או",
+  "who": "קמולוס"
+ },
+ "p2|open|בנים": {
+  "kind": "open",
+  "moods": [
+   "good",
+   "stressed",
+   "angry"
+  ],
+  "orig": "בנים",
+  "r": "good",
+  "singular": false,
+  "sits": [
+   "contact",
+   "casualties",
+   "done"
+  ],
+  "text": "בנים",
+  "who": "קמולוס"
+ },
+ "p2|open|בנים|יחיד": {
+  "kind": "open",
+  "moods": [
+   "good",
+   "angry",
+   "stressed"
+  ],
+  "orig": "בנים",
+  "r": "good",
+  "singular": true,
+  "sits": [
+   "done",
+   "contact"
+  ],
+  "text": "אחי",
+  "who": "קמולוס"
+ },
+ "p2|open|היי": {
+  "kind": "open",
+  "moods": [
+   "good",
+   "stressed",
+   "tired",
+   "angry"
+  ],
+  "orig": "היי",
+  "r": "good",
+  "singular": false,
+  "sits": [
+   "contact",
+   "casualties",
+   "done"
+  ],
+  "text": "היי",
+  "who": "קמולוס"
+ },
+ "p2|open|היי אנשים": {
+  "kind": "open",
+  "moods": [
+   "good",
+   "tired"
+  ],
+  "orig": "היי אנשים",
+  "r": "good",
+  "singular": false,
+  "sits": [
+   "contact",
+   "casualties",
+   "done"
+  ],
+  "text": "היי אנשים",
+  "who": "קמולוס"
+ },
+ "p2|open|היי אנשים|יחיד": {
+  "kind": "open",
+  "moods": [
+   "good",
+   "stressed",
+   "tired",
+   "angry"
+  ],
+  "orig": "היי אנשים",
+  "singular": true,
+  "sits": [
+   "contact",
+   "casualties",
+   "done"
+  ],
+  "text": "היי",
+  "who": "קמולוס"
+ },
+ "p2|open|תקשיבו שנייה": {
+  "kind": "open",
+  "moods": [
+   "stressed",
+   "angry"
+  ],
+  "orig": "תקשיבו שנייה",
+  "r": "good",
+  "singular": false,
+  "sits": [
+   "contact",
+   "casualties",
+   "done"
+  ],
+  "text": "תקשיבו שנייה",
+  "who": "קמולוס"
+ },
+ "p2|open|תקשיבו שנייה|יחיד": {
+  "kind": "open",
+  "moods": [
+   "stressed",
+   "angry"
+  ],
+  "orig": "תקשיבו שנייה",
+  "r": "good",
+  "singular": true,
+  "sits": [
+   "casualties",
+   "contact",
+   "done"
+  ],
+  "text": "תקשיב שנייה",
+  "who": "קמולוס"
+ },
+ "p3|close|אוהב אתכם": {
+  "kind": "close",
+  "moods": [
+   "stressed",
+   "good"
+  ],
+  "orig": "אוהב אתכם",
+  "r": "good",
+  "singular": false,
+  "sits": [
+   "contact",
+   "done"
+  ],
+  "text": "אוהב אתכם",
+  "who": "אומגה"
+ },
+ "p3|close|אוהב אתכם|יחיד": {
+  "kind": "close",
+  "moods": [
+   "good",
+   "stressed"
+  ],
+  "orig": "אוהב אתכם",
+  "r": "good",
+  "singular": true,
+  "sits": [
+   "contact",
+   "done"
+  ],
+  "text": "אוהב אותך",
+  "who": "אומגה"
+ },
+ "p3|close|יאללה ביי": {
+  "kind": "close",
+  "moods": [
+   "good",
+   "stressed"
+  ],
+  "orig": "יאללה ביי",
+  "r": "good",
+  "singular": false,
+  "sits": [
+   "contact",
+   "done",
+   "casualties"
+  ],
+  "text": "יאללה ביי",
+  "who": "אומגה"
+ },
+ "p3|close|נתראה שם": {
+  "kind": "close",
+  "moods": [
+   "good"
+  ],
+  "orig": "נתראה שם",
+  "r": "good",
+  "singular": false,
+  "sits": [
+   "done"
+  ],
+  "text": "נתראה שם",
+  "who": "אומגה"
+ },
+ "p3|close|עפתי": {
+  "kind": "close",
+  "moods": [
+   "angry",
+   "tired",
+   "stressed",
+   "good"
+  ],
+  "orig": "עפתי",
+  "r": "good",
+  "singular": false,
+  "sits": [
+   "contact",
+   "casualties"
+  ],
+  "text": "עפתי",
+  "who": "אומגה"
+ },
+ "p3|open|אחים שלי": {
+  "kind": "open",
+  "moods": [
+   "good",
+   "stressed",
+   "tired"
+  ],
+  "orig": "אחים שלי",
+  "r": "good",
+  "singular": false,
+  "sits": [
+   "done"
+  ],
+  "text": "אחים שלי",
+  "who": "אומגה"
+ },
+ "p3|open|אחים שלי|יחיד": {
+  "kind": "open",
+  "moods": [
+   "good",
+   "tired"
+  ],
+  "orig": "אחים שלי",
+  "r": "good",
+  "singular": true,
+  "sits": [
+   "done"
+  ],
+  "text": "אח שלי",
+  "who": "אומגה"
+ },
+ "p3|open|יווווו!": {
+  "kind": "open",
+  "moods": [
+   "good"
+  ],
+  "orig": "יווווו!",
+  "r": "good",
+  "singular": false,
+  "sits": [
+   "contact",
+   "done"
+  ],
+  "text": "יווווו!",
+  "who": "אומגה"
+ },
+ "p3|open|מה קורה תותחים": {
+  "kind": "open",
+  "moods": [
+   "good"
+  ],
+  "orig": "מה קורה תותחים",
+  "r": "good",
+  "singular": false,
+  "sits": [
+   "done",
+   "contact"
+  ],
+  "text": "מה קורה תותחים",
+  "who": "אומגה"
+ },
+ "p3|open|מה קורה תותחים|יחיד": {
+  "kind": "open",
+  "moods": [
+   "good"
+  ],
+  "orig": "מה קורה תותחים",
+  "r": "good",
+  "singular": true,
+  "sits": [
+   "contact",
+   "done"
+  ],
+  "text": "מה קורה תותח",
+  "who": "אומגה"
+ },
+ "p3|open|תקשיבו קטע": {
+  "kind": "open",
+  "moods": [
+   "tired",
+   "good"
+  ],
+  "orig": "תקשיבו קטע",
+  "singular": false,
+  "sits": [
+   "done",
+   "contact"
+  ],
+  "text": "תקשיבו קטע",
+  "who": "אומגה"
+ },
+ "p3|open|תקשיבו קטע|יחיד": {
+  "kind": "open",
+  "moods": [
+   "good",
+   "tired"
+  ],
+  "orig": "תקשיבו קטע",
+  "r": "good",
+  "singular": true,
+  "sits": [
+   "contact",
+   "done"
+  ],
+  "text": "תקשיב קטע",
+  "who": "אומגה"
+ },
+ "p4|close|עפתי": {
+  "kind": "close",
+  "orig": "עפתי",
+  "r": "good",
+  "singular": false,
+  "text": "עפתי",
+  "who": "סוויס"
+ }
+}

@@ -5,8 +5,8 @@
   'use strict';
   const K = window.KodKod;
   const S = window.KodKodSound;
-  const VERSION = '1.2'; // מעלים כשמעדכנים את האתר עם שינוי שהשחקן רואה
-  const BUILD = '04.12.26 · c310f0b'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
+  const VERSION = '1.4'; // מעלים כשמעדכנים את האתר עם שינוי שהשחקן רואה
+  const BUILD = '06.12.26 · 784b138'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
   const DEV = /[?&]dev=1/.test(location.search);
   const FAST = /[?&]fast=1/.test(location.search);
   const appEl = document.getElementById('app');
@@ -445,10 +445,12 @@
     });
     c.appendChild(btn('btn', 'פתח תיק ›', function () { S.ui('open'); go('briefing'); }));
     const list = el('div', 'cases-grid' + anim);
-    list.append(c, el('div', 'next', 'התיק הבא יתווסף כאן'), el('div', 'next soon', 'בקרוב.... ערפל?')); // Maul, 4.12
+    const arafel = el('a', 'next soon arafel-link', 'ערפל ›'); // ערפל פתוח (5.12): אגף בתוך קודקוד
+    arafel.href = 'arafel/';
+    list.append(c, el('div', 'next', 'התיק הבא יתווסף כאן'), arafel);
     root.appendChild(list);
     root.appendChild(el('div', 'version', 'קודקוד ' + VERSION + ' · ' + BUILD));
-    if (enter && !store.get('kodkod.teaser.arafel', false)) teaser(anim.indexOf('home-boot') !== -1 ? 2200 : 500);
+    if (enter && !store.get('kodkod.teaser.arafel2', false)) teaser(anim.indexOf('home-boot') !== -1 ? 2200 : 500);
   }
 
   // הודעה חד פעמית על ערפל (Maul, 4.12): קופצת פעם אחת, נסגרת באיקס, ומשם נשארת רק בכרטיס ברשימת התיקים
@@ -460,19 +462,20 @@
     const card = el('div', 'teaser-card');
     const x = btn('teaser-x', '✕', close);
     x.setAttribute('aria-label', 'סגור');
-    card.append(x, el('div', 'teaser-text', 'בקרוב.... ערפל?'));
+    const go = el('a', 'teaser-go', 'להיכנס לערפל ›'); go.href = 'arafel/'; // 5.12: ערפל פתוח
+    card.append(x, el('div', 'teaser-text', 'ערפל.'), go);
     box.appendChild(card);
     box.addEventListener('click', function (e) { if (e.target === box) close(); });
     function key(e) { if (e.key === 'Escape') close(); }
     function close() {
-      store.set('kodkod.teaser.arafel', true);
+      store.set('kodkod.teaser.arafel2', true);
       document.removeEventListener('keydown', key);
       S.ui('click');
       box.classList.add('out');
       setTimeout(function () { box.remove(); }, 250);
     }
     setTimeout(function () {
-      if (screen !== 'cases' || store.get('kodkod.teaser.arafel', false)) return;
+      if (screen !== 'cases' || store.get('kodkod.teaser.arafel2', false)) return;
       document.body.appendChild(box);
       document.addEventListener('keydown', key);
       x.focus();

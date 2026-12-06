@@ -515,3 +515,9 @@ h2.vermilion { color: var(--green); letter-spacing: .2em; }
 .nettag { font-size: .7rem; border-radius: 4px; padding: 0 6px; border: 1px solid var(--line2); white-space: nowrap; align-self: center; }
 .nettag.net-0 { color: var(--green); border-color: var(--green-dim); }
 .nettag.net-1 { color: var(--amber); border-color: #6b5420; }
+
+/* ערפל פתוח (5.12): הכרטיס ברשימה והכפתור בהודעה הקופצת מובילים לאגף */
+a.arafel-link { text-decoration: none; cursor: pointer; }
+a.arafel-link:hover, a.arafel-link:focus-visible { border-color: #5cc8ff; }
+.teaser-go { display: inline-block; margin-top: 22px; padding: 12px 22px; border: 1px solid #5cc8ff; border-radius: 8px; color: #5cc8ff; text-decoration: none; font-weight: 700; }
+.teaser-go:hover, .teaser-go:focus-visible { background: rgba(92, 200, 255, .12); }
