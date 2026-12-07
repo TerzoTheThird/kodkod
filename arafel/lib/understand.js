@@ -460,7 +460,7 @@
       // "אם ..." = תנאי שהקוד לא בודק: הדמות מוודאת "לבצע כבר עכשיו?" (4.12)
       if (isIf && ['report', 'praise', 'scold', 'ack', 'medevac'].indexOf(a.action) === -1 && !def.question) return ask(toOf(a.units), 'condition', 'לבצע כבר עכשיו?', Object.assign({}, part, { place: a.place || null, via: a.via || null }), 'confirm');
       if (a.action === 'tag') a.tag = A.tagOf(text);  // ייעוד (5.12): איזה תג; חסר = הדמות שואלת
-      out.push({ action: a.action, units: a.units, place: a.place || null, when: a.when || null, request: !!a.request, raw: a.raw, via: a.via || null, avoid: a.avoidPlace || null, target: a.target || null, every: a.every || null, tag: a.tag || null, mode: a.action === 'supply' && /(^| )(ברגל|לסחוב|בעצמכם|תסחבו)(?= |$)|(תשלחו?|תשלחי|לשלוח|שלחו) (אנשים|לוחמים|חוליה|צוות|נושאים|חבר'ה)/.test(text) ? 'carry' : null });
+      out.push({ action: a.action, units: a.units, place: a.place || null, when: a.when || null, request: !!a.request, raw: a.raw, via: a.via || null, avoid: a.avoidPlace || null, target: a.target || null, every: a.every || null, tag: a.tag || null, mode: a.action === 'evac' ? (/מסוק|מוסק|מוטס|באוויר/.test(text) ? 'heli' : /רכב|אמבולנס|נט"ן|נטן|ברכב/.test(text) ? 'car' : null) : a.action === 'supply' && /(^| )(ברגל|לסחוב|בעצמכם|תסחבו)(?= |$)|(תשלחו?|תשלחי|לשלוח|שלחו) (אנשים|לוחמים|חוליה|צוות|נושאים|חבר'ה)/.test(text) ? 'carry' : null });
     });
     // "אלפא אומגה וסוויס תתקדמו לואדי. אלפא צא לסיור שם": מי שקיבל אחר כך פקודה משלו לאותו מקום יוצא מהתזוזה הכללית (פקודה אחת, אישור אחד. 5.12)
     for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {

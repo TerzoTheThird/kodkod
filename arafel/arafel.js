@@ -457,7 +457,7 @@
     });
   }
   // פינוי ואספקה על המפה (Maul, 6.12: "תוסיף פינוי", "דרך להעביר אספקה"): רכב פינוי, משאית אספקה, אלונקות ונושאים בדרך.
-  // רק ציור: המיקום מחושב מהזמנים שהמנוע שומר (from / eta / until / back), בקו ישר בין המוצב לכוח
+  // רק ציור: המיקום מחושב מהזמנים שהמנוע שומר (from / eta / until / back), לאורך הדרכים (route). מסוק בקו ישר
   function drawLogistics(at, txt, hq) {
     const T = G.t + (S.speed && $('brief').hidden ? Math.min(.999, acc) : 0), k = 1 / V.s;
     const cl = function (x) { return Math.max(0, Math.min(1, x)); };
@@ -467,15 +467,25 @@
       evac: { col: '#ff7a68', label: 'רכב פינוי', glyph: '✚', box: true },
       supply: { col: '#ffb84d', label: 'משאית אספקה', glyph: '▤', box: true },
       stretcher: { col: '#ff9b8c', label: 'אלונקות', glyph: '✚', box: false },
-      carry: { col: '#ffcf87', label: 'נושאים', glyph: '▤', box: false }
+      carry: { col: '#ffcf87', label: 'נושאים', glyph: '▤', box: false },
+      heli: { col: '#ff7a68', label: 'מסוק', glyph: '✈', box: true }
     };
+    // על הדרכים (Maul, 7.12: "לעדכן את מסלול הפינוי"): נקודה לאורך קו שבור, והחלק שנשאר מקווקו
+    const ptsOf = function (route, end) { const a = (route || []).map(pl); if (end) a.push(end); return a.length > 1 ? a : [hq, end || hq]; };
+    const along = function (pts, f) {
+      let L = 0; const seg = []; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); L += d; }
+      let want = L * cl(f);
+      for (let i = 0; i < seg.length; i++) { if (want <= seg[i] || i === seg.length - 1) { const q = mid(pts[i], pts[i + 1], seg[i] ? cl(want / seg[i]) : 1); return { p: q, rest: [q].concat(pts.slice(i + 1)) }; } want -= seg[i]; }
+      return { p: pts[0], rest: pts };
+    };
+    const go = function (kind, pts, f, note, wait) { const A = along(pts, wait ? .9 : f); mover(kind, A.p, wait ? null : A.rest, note); };
     const placed = [];
     const mover = function (kind, p, dest, note) {
       const I = ICON[kind];
       p = p.slice();
       for (let n = 0; n < 6 && placed.some(function (q) { return Math.abs(q[0] - p[0]) < 70 * k && Math.abs(q[1] - p[1]) < 30 * k; }); n++) p[1] += 30 * k;  // כמה באותו מקום: אחד מתחת לשני
       placed.push(p);
-      if (dest) el('line', { x1: p[0], y1: p[1], x2: dest[0], y2: dest[1], stroke: I.col, 'stroke-opacity': .45, 'stroke-width': 1.2 * k, 'stroke-dasharray': (4 * k) + ' ' + (4 * k) }, gDyn);
+      if (dest && dest.length > 1) el('polyline', { points: dest.map(function (q) { return q[0] + ',' + q[1]; }).join(' '), fill: 'none', stroke: I.col, 'stroke-opacity': .45, 'stroke-width': 1.2 * k, 'stroke-dasharray': (4 * k) + ' ' + (4 * k) }, gDyn);
       const g = at(p[0], p[1]);
       if (I.box) el('rect', { x: -10, y: -7, width: 20, height: 14, rx: 3, fill: '#0a1622', stroke: I.col, 'stroke-width': 1.6 }, g);
       else el('circle', { r: 7.5, fill: '#0a1622', stroke: I.col, 'stroke-width': 1.4 }, g);
@@ -484,22 +494,23 @@
     };
     (G.vehicles || []).forEach(function (v) {
       const u = G.units[v.uid]; if (!u || v.from == null) return;
-      const wait = T >= v.eta, f = wait ? .85 : cl((T - v.from) / Math.max(1, v.eta - v.from)), to = unitXY(u);
-      mover('evac', mid(hq, to, f), wait ? null : to, wait ? 'מחכה, יש אש' : 'ל' + nameOf(v.uid));
+      const wait = T >= v.eta, H = v.mode === 'heli', to = unitXY(u);
+      go(H ? 'heli' : 'evac', H ? [hq, to] : ptsOf(v.route, to), (T - v.from) / Math.max(1, v.eta - v.from), wait ? (H ? 'מחכה באוויר, יש אש' : 'מחכה, יש אש') : 'ל' + nameOf(v.uid) + ' · ' + G.clock(v.eta), wait);
     });
     (G.convoys || []).forEach(function (c) {
       const u = G.units[c.uid]; if (!u || c.base) return;
-      const wait = T >= c.eta, f = wait ? .85 : cl((T - c.from) / Math.max(1, c.trip)), to = unitXY(u);
-      mover('supply', mid(hq, to, f), wait ? null : to, wait ? 'מחכה, יש אש' : 'ל' + nameOf(c.uid));
+      const wait = T >= c.eta, to = unitXY(u);
+      go('supply', ptsOf(c.route, to), (T - c.from) / Math.max(1, c.trip), wait ? 'מחכה, יש אש' : 'ל' + nameOf(c.uid) + ' · ' + G.clock(c.eta), wait);
     });
-    (G.trips || []).forEach(function (x) { mover(x.k, mid(pl(x.pl), hq, cl((T - x.t0) / Math.max(1, x.t1 - x.t0))), hq, 'חוזר'); });
+    (G.trips || []).forEach(function (x) { go(x.k, x.k === 'heli' ? [pl(x.pl), hq] : ptsOf(x.route || [x.pl, 'bayit']), (T - x.t0) / Math.max(1, x.t1 - x.t0), 'חוזר'); });
     UNIT_IDS.forEach(function (id) {
       const u = G.units[id];
       [['stretcher', u.evac], ['carry', u.carry]].forEach(function (z) {
         const E = z[1]; if (!E || E.from == null) return;
-        const out = T < E.until, a = out ? pl(E.fromPl) : hq, b = out ? hq : unitXY(u);
+        const out = T < E.until, road = ptsOf(E.route || [E.fromPl, 'bayit']);
+        const pts = out ? road : road.slice().reverse().slice(0, -1).concat([unitXY(u)]);
         const f = out ? (T - E.from) / Math.max(1, E.until - E.from) : (T - E.until) / Math.max(1, E.back - E.until);
-        mover(z[0], mid(a, b, cl(f)), b, nameOf(id) + (out ? ' · למוצב' : ' · חוזרים'));
+        go(z[0], pts, f, nameOf(id) + (out ? ' · למוצב' : ' · חוזרים'));
       });
     });
   }
@@ -773,7 +784,7 @@
     const sev = u.sev || [], b = [];
     if (sev.some(function (x) { return !x.aid; })) b.push(['✚ טיפול', 'תטפלו בפצועים']);
     if (u.wounded && !u.evac) b.push(['פינוי ברגל', 'תפנו את הפצועים']);
-    if (sev.length && !(G.vehicles || []).some(function (v) { return v.uid === u.id; })) b.push(['רכב פינוי', 'צריך רכב פינוי']);
+    if (sev.length && !(G.vehicles || []).some(function (v) { return v.uid === u.id; })) { b.push(['רכב פינוי', 'צריך רכב פינוי']); b.push(['מסוק', 'צריך מסוק']); }  // רכב או מסוק (7.12)
     if (!(G.convoys || []).some(function (c) { return c.uid === u.id; })) b.push(['משאית אספקה', 'צריך משאית אספקה']);
     if (u.id !== 'p4' && !u.carry) b.push(['אספקה ברגל', 'תשלחו אנשים להביא אספקה']);
     return b;
@@ -931,7 +942,7 @@
   });
   $('zin').onclick = function () { zoomAt(1.3, wrap.clientWidth / 2, wrap.clientHeight / 2); };
   $('zout').onclick = function () { zoomAt(1 / 1.3, wrap.clientWidth / 2, wrap.clientHeight / 2); };
-  $('legBtn').onclick = function () { const on = $('legend').hidden; $('legend').hidden = !on; $('legBtn').setAttribute('aria-expanded', on); };
+  $('legBtn').onclick = function () { const on = $('legend').hidden; $('legend').hidden = !on; if (on) { $('tasks').hidden = true; $('taskBtn').setAttribute('aria-expanded', false); } $('legBtn').setAttribute('aria-expanded', on); };
   document.querySelectorAll('.tools .tbtn[data-t]').forEach(function (b) {
     b.onclick = function () { const t = b.dataset.t; S[t] = !S[t]; b.setAttribute('aria-pressed', S[t]); document.body.classList.toggle('night', S.night); render(); };
   });
@@ -951,7 +962,39 @@
     if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'בטוח? לחץ שוב'; setTimeout(function () { b.classList.remove('sure'); b.textContent = 'משחק חדש'; }, 3000); return; }
     b.classList.remove('sure'); b.textContent = 'משחק חדש'; closeChat(); start();
   };
+  // ---------- לוח משימות (Maul, 7.12: "חלוקת משימות ומשימות שמחכות") ----------
+  // רק תצוגה: מה כל כוח עושה, מה מתוזמן, מה בדרך אליו, ומי מחכה לתשובה שלך. לחיצה על שורה = פותח את השיחה כדי לתת משימה
+  function orderText(u) {
+    const o = u.order, A = window.MevinActions && window.MevinActions.ACTIONS;
+    if (!o) return '';
+    const nm = A && A[o.action] ? A[o.action].name : o.action;
+    return nm + (o.place ? ' · ' + G.place(o.place) : '');
+  }
+  function drawTasks() {
+    const box = $('tasks'); if (!box || box.hidden || !G) return;
+    const rows = [];
+    UNIT_IDS.forEach(function (id) {
+      const u = G.units[id], st = unitState(u), idle = !u.order && !u.leg && !u.fighting && !u.contact && !firing(u);
+      const extra = [];
+      (G.sched || []).filter(function (x) { return x.uid === id; }).forEach(function (x) { extra.push('ב-' + G.clock(x.t) + ': ' + (window.MevinActions.ACTIONS[x.a.action] || { name: x.a.action }).name + (x.a.place ? ' ' + G.place(x.a.place) : '')); });
+      (G.vehicles || []).filter(function (v) { return v.uid === id; }).forEach(function (v) { extra.push((v.mode === 'heli' ? 'מסוק' : 'רכב פינוי') + ' בדרך, ' + G.clock(v.eta)); });
+      (G.convoys || []).filter(function (c) { return c.uid === id; }).forEach(function (c) { extra.push('משאית אספקה בדרך, ' + G.clock(c.eta)); });
+      if (u.evac) extra.push(u.evac.carriers + ' סוחבים אלונקות, חוזרים ' + G.clock(u.evac.back));
+      if (u.carry) extra.push(u.carry.n + ' נושאים במוצב, חוזרים ' + G.clock(u.carry.back));
+      if ((u.sev || []).length) extra.push('✚ ' + u.sev.length + ' פצועים קשה');
+      rows.push('<button type="button" class="trow' + (idle ? ' idle' : '') + '" data-task="' + id + '"><b>' + esc(nameOf(id)) + '</b> <span>' + esc(idle ? ((G.sched || []).some(function (x) { return x.uid === id; }) ? 'מחכה למשימה מתוזמנת' : 'פנוי, בלי משימה') : (orderText(u) || st.text)) + '</span>' +
+        (idle ? '' : '<small>' + esc(st.text) + '</small>') + extra.map(function (e) { return '<small>' + esc(e) + '</small>'; }).join('') + '</button>');
+    });
+    const wait = (G.pending || []).filter(function (p) { return p.slot !== 'listen'; });
+    const html = '<h4>מי עושה מה</h4>' + rows.join('') + '<h4>מחכים לתשובה שלך' + (wait.length ? ' (' + wait.length + ')' : '') + '</h4>' +
+      (wait.length ? wait.map(function (p) { return '<button type="button" class="trow ask" data-ask="' + esc(p.chat) + '"><b>' + esc(nameOf(p.from)) + '</b> <span>' + esc(p.text || 'שאלה פתוחה') + '</span><small>' + esc(p.chat === 'group' ? 'בקבוצה' : 'בשיחה אישית') + ' · מאז ' + G.clock(p.t) + '</small></button>'; }).join('') : '<p>אין שאלות פתוחות.</p>') +
+      '<p>לחיצה על שורה פותחת את השיחה, ושם נותנים משימה.</p>';
+    if (box.innerHTML !== html) box.innerHTML = html;
+  }
+  $('taskBtn').onclick = function () { const on = $('tasks').hidden; $('tasks').hidden = !on; $('taskBtn').setAttribute('aria-expanded', on); if (on) { $('legend').hidden = true; $('legBtn').setAttribute('aria-expanded', false); drawTasks(); } };
+  $('tasks').addEventListener('click', function (e) { const b = e.target.closest('[data-task],[data-ask]'); if (!b) return; openChat(b.dataset.task || b.dataset.ask); });
   setInterval(function () {
+    drawTasks();
     if (!G || !S.speed || !$('brief').hidden) return;
     acc += S.speed / 4;
     let changed = false;

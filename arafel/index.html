@@ -8,7 +8,7 @@
 <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
 <link rel="manifest" href="../manifest.webmanifest">
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="arafel.css?v=3840ae02">
+<link rel="stylesheet" href="arafel.css?v=4a642df2">
 </head>
 <body>
 <div class="phone" id="phone">
@@ -31,8 +31,10 @@
       <button class="tbtn" data-t="range" aria-pressed="true">טווח מרגמות</button>
       <button class="tbtn" data-t="night" aria-pressed="false">לילה</button>
       <button class="tbtn" data-t="truth" aria-pressed="false">מאחורי הקלעים</button>
+      <button class="tbtn" id="taskBtn" type="button" aria-expanded="false">משימות</button>
       <button class="tbtn" id="legBtn" type="button" aria-expanded="false">מקרא</button>
     </div>
+    <div class="legend tasks" id="tasks" hidden aria-label="משימות"></div>
     <div class="legend" id="legend" hidden>
       <div><svg viewBox="-14 -10 28 26"><rect x="-11" y="-8" width="22" height="16" rx="2" fill="#0a1622" stroke="#5cc8ff" stroke-width="1.5"/><text y="4" text-anchor="middle" font-size="10" font-weight="700" fill="#5cc8ff">א</text><rect x="-11" y="10" width="22" height="3" fill="#5cc8ff"/></svg>מחלקה שלנו, הפס = כמה לוחמים נשארו</div>
       <div><svg viewBox="-14 -14 28 28"><path d="M0 -10L10 0L0 10L-10 0Z" fill="#ffb84d" fill-opacity=".14" stroke="#ffb84d" stroke-width="1.5" stroke-dasharray="3 2"/></svg>אויב לא מאומת (קיין שמע)</div>
@@ -42,7 +44,8 @@
       <div><svg viewBox="-14 -14 28 28"><circle r="11" fill="#5cc8ff" fill-opacity=".07" stroke="#5cc8ff" stroke-dasharray="4 3"/></svg>מוחזק: כוח שלנו עומד שם</div>
       <div><svg viewBox="-14 -14 28 28"><circle r="10" fill="#ffb84d" fill-opacity=".08" stroke="#ffb84d" stroke-dasharray="3 2"/><circle r="2.5" fill="#ffe6b3"/></svg>אזור אש מרגמות</div>
       <div><svg viewBox="0 0 28 28"><path d="M0 0L28 28M-7 7L21 35M7 -7L35 21" stroke="#2a4056" stroke-width="3"/></svg>אין דיווח: לא יודעים מה יש שם</div>
-      <div><svg viewBox="-14 -12 28 24"><rect x="-10" y="-7" width="20" height="14" rx="3" fill="#0a1622" stroke="#ff7a68" stroke-width="1.6"/><text y="4" text-anchor="middle" font-size="10" font-weight="700" fill="#ff7a68">✚</text></svg>רכב פינוי (עיגול = אלונקות ברגל)</div>
+      <div><svg viewBox="-14 -12 28 24"><rect x="-10" y="-7" width="20" height="14" rx="3" fill="#0a1622" stroke="#ff7a68" stroke-width="1.6"/><text y="4" text-anchor="middle" font-size="10" font-weight="700" fill="#ff7a68">✚</text></svg>רכב פינוי (עיגול = אלונקות ברגל). נוסעים על הדרכים</div>
+      <div><svg viewBox="-14 -12 28 24"><rect x="-10" y="-7" width="20" height="14" rx="3" fill="#0a1622" stroke="#ff7a68" stroke-width="1.6"/><text y="4" text-anchor="middle" font-size="10" font-weight="700" fill="#ff7a68">✈</text></svg>מסוק פינוי: קו ישר, מהיר, אחד בלבד</div>
       <div><svg viewBox="-14 -12 28 24"><rect x="-10" y="-7" width="20" height="14" rx="3" fill="#0a1622" stroke="#ffb84d" stroke-width="1.6"/><text y="4" text-anchor="middle" font-size="10" font-weight="700" fill="#ffb84d">▤</text></svg>משאית אספקה (עיגול = נושאים ברגל)</div>
       <p>סימון דוהה עם הזמן: דיווח ישן שווה פחות.</p>
     </div>
@@ -97,10 +100,12 @@
 <script src="lib/ghouls.js?v=3f07b45c"></script>
 <script src="lib/meters.js?v=550ccbb4"></script>
 <script src="lib/actions.js?v=3dc9383b"></script>
-<script src="lib/understand.js?v=ca033ba0"></script>
-<script src="lib/play.js?v=6fe302e6"></script>
+<script src="lib/understand.js?v=f7141e9d"></script>
+<script src="lib/play.js?v=92c551b9"></script>
 <script src="map-data.js?v=7d46b78c"></script>
 <script src="save.js?v=6a92a6d9"></script>
-<script src="arafel.js?v=e3b02b93"></script>
+<script src="arafel.js?v=d1645541"></script>
+<!-- מונה כניסות (GoatCounter, Maul 7.12): בלי עוגיות ובלי פרטים אישיים, לא סופר localhost -->
+<script data-goatcounter="https://terzothethird.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>

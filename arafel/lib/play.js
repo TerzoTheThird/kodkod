@@ -78,6 +78,10 @@
       atBase: 'הפצועים כבר במוצב, מטופלים.', already: 'כבר מפנים.', arrivedAid: 'הפצועים הגיעו לתאג"ד במוצב.', carriersBack: 'הסוחבים חזרו. כולם בקו.', diedOnWay: 'פצוע מת בדרך למוצב.',
       evacOk: 'מאושר. רכב פינוי יוצא ל{U}, יגיע בעוד {M} דקות. צריך שטח בלי אש באיסוף.', evacLight: 'יש לכם רק פצועים קל. תפנו ברגל.', evacNone: 'אין דיווח על פצועים.', evacAlready: 'רכב פינוי כבר בדרך ל{U}.',
       evacWait: 'רכב הפינוי מחכה מאחור, לא נכנס לשטח באש. תנתקו מגע או תחפו.', evacPicked: 'רכב הפינוי אסף את הפצועים. תודה.',
+      // רכב או מסוק (Maul, 7.12). רכב = על הדרכים, מסוק = מהיר, אחד בלבד, לא נוחת באש. זמני, Claude
+      evacRoute: ' נוסע דרך {R}.', evacHint: ' אם צריך מהר יותר, תבקש מסוק.',
+      heliOk: 'מאושר. מסוק יוצא ל{U}, נוחת בעוד {M} דקות. צריך שטח פתוח בלי אש לנחיתה.', heliBusy: 'המסוק בגיחה אחרת, יתפנה ב-{T}. שולח רכב במקום.',
+      heliWait: 'המסוק מעל, לא נוחת באש. תנתקו מגע ואז הוא נוחת.', heliPicked: 'המסוק אסף את הפצועים, בדרך לבית חולים.',
       // הצעות (6.12): סקונדו שם לב לפצועים קשה, פרטר כשפצוע מידרדר. "כן" = מזמינים רכב פינוי
       offerEvac: '{U}: {N}. להזמין רכב פינוי מפרטר? או שיפנו ברגל.', bnOffer: '{U}, שמעתי שיש לכם פצוע קשה שמידרדר. אני שולח רכב פינוי?',
       noMed: 'נגמר הציוד הרפואי. החובש לא יכול לטפל. צריך אספקה או פינוי.', stretchBack: 'הסוחבים חזרו מהמוצב, והביאו איתם קצת מים ותחמושת.'
@@ -295,7 +299,7 @@
   };
 
   P.request = function (a, chat) {
-    if (a.action === 'medevac' || a.action === 'evac') { const t = (a.units || []).filter(function (x) { return this.units[x]; }, this); return this.callEvac(t.length === 1 ? t[0] : a.target && this.units[a.target] ? a.target : null, chat); }  // "פרטר, מבקש פינוי" (6.12)
+    if (a.action === 'medevac' || a.action === 'evac') { const t = (a.units || []).filter(function (x) { return this.units[x]; }, this); return this.callEvac(t.length === 1 ? t[0] : a.target && this.units[a.target] ? a.target : null, chat, a.mode); }  // "פרטר, מבקש פינוי" (6.12)
     if (a.action === 'supply') { const t = (a.units || []).concat(a.target ? [a.target] : []).filter(function (x) { return this.units[x]; }, this); return this.callSupply(t.length ? t : null, chat, 'bn', a.mode); }  // פרטר, מבקש אספקה לאלפא (6.12)
     const g = this, c = g.meters.bn.chance('approve', g.CH.bn.tend, { quality: 'plain' });
     const yes = g.r() < c.p;
@@ -359,7 +363,7 @@
         return g.say(uid, 'סגור. ב-' + g.clock(at) + ' ' + (pl && W_ ? g.fillP(W_, pl) : 'מבצעים') + '.', { chat: chat, reply: true });
       }
     } else if (u && a.action === 'cancel') g.sched = g.sched.filter(function (s) { return s.uid !== uid; });
-    if (a.action === 'evac') return g.callEvac(u ? uid : a.target && g.units[a.target] ? a.target : null, chat);  // "צריך מסוק" (6.12)
+    if (a.action === 'evac') return g.callEvac(u ? uid : a.target && g.units[a.target] ? a.target : null, chat, a.mode);  // "צריך מסוק" (6.12)
     if (a.action === 'supply') return g.callSupply(u ? [uid] : a.target && g.units[a.target] ? [a.target] : null, chat, u ? null : uid, a.mode);  // אספקה (6.12)
     if (a.action === 'askMission') return g.tellTask(uid, chat);
     if (a.action === 'askEnemy') return g.tellEnemy(uid, chat, a.place);
@@ -1001,13 +1005,14 @@
     const light = u.wounded - sev.length, took = sev.splice(0, can);
     u.wounded -= light + took.length; u.sevTold = sev.length;
     u.evac = { light: light, sev: took, carriers: took.length * 2, until: g.t + walk, back: g.t + walk * 2, from: g.t, fromPl: g.nearNode(u) };
+    u.evac.route = [u.evac.fromPl].concat(path(u.evac.fromPl, 'bayit') || []);  // על הדרכים (7.12)
     u.str -= u.evac.carriers;
     g.note('medevac', g.name(uid) + ': מפנה ' + (light + took.length) + ' פצועים ברגל (' + u.evac.carriers + ' סוחבים) עד ' + g.clock(u.evac.until));
     say(took.length ? C.carry.replace('{N}', light + took.length).replace('{C}', u.evac.carriers).replace('{M}', walk * 2) : C.walk);
     if (sev.length) g.say(uid, 'נשארו ' + sev.length + ' פצועים קשה שאין מי שיסחוב. צריך רכב פינוי.', { chat: chat, kind: 'casualty', noClose: true });
   };
   // רכב פינוי מהגדוד
-  P.callEvac = function (target, chat) {
+  P.callEvac = function (target, chat, mode) {
     const g = this, C = TXT.care, bc = g.chatOf('bn', chat), say = function (t) { g.say('bn', t, { chat: bc, reply: true, noClose: true, kind: 'evac' }); };
     g.vehicles = g.vehicles || [];
     const ids = (target ? [target] : INF.concat(['p4'])).filter(function (id) { return g.units[id] && g.units[id].wounded; });
@@ -1017,9 +1022,18 @@
     const go = sevIds.filter(function (id) { return !g.vehicles.some(function (v) { return v.uid === id; }); });
     const names = function (a) { return a.map(function (x) { return g.name(x); }).join(' ו'); };
     if (!go.length) return say(C.evacAlready.replace('{U}', names(sevIds)));
-    go.forEach(function (id) { g.vehicles.push({ uid: id, eta: g.t + 25, told: false, from: g.t }); });
-    g.note('evac', 'רכב פינוי ל' + names(go) + ' עד ' + g.clock(g.t + 25));
-    say(C.evacOk.replace('{U}', names(go)).replace('{M}', 25));
+    let heli = mode === 'heli';
+    if (heli && g.heliUntil > g.t) { heli = false; say(C.heliBusy.replace('{T}', g.clock(g.heliUntil))); }
+    let M = 0, via = [];
+    go.forEach(function (id) {
+      const node = g.nearNode(g.units[id]), road = ['bayit'].concat(path('bayit', node) || []);
+      const eta = heli ? 15 : Math.max(12, 8 + Math.round(g.minutes({ at: 'bayit' }, node) * 0.4));  // רכב = פי 2.5 מהליכה, על הדרכים
+      M = Math.max(M, eta); road.slice(1, -1).forEach(function (x) { if (via.indexOf(x) === -1) via.push(x); });
+      g.vehicles.push({ uid: id, eta: g.t + eta, told: false, from: g.t, mode: heli ? 'heli' : 'car', route: heli ? ['bayit', node] : road });
+    });
+    if (heli) g.heliUntil = g.t + 60;
+    g.note('evac', (heli ? 'מסוק' : 'רכב פינוי') + ' ל' + names(go) + ' עד ' + g.clock(g.t + M));
+    say(heli ? C.heliOk.replace('{U}', names(go)).replace('{M}', M) : C.evacOk.replace('{U}', names(go)).replace('{M}', M) + (via.length ? C.evacRoute.replace('{R}', via.map(function (x) { return g.place(x); }).join(' ו')) : '') + (mode ? '' : C.evacHint));
   };
   P.vehicleStep = function () {
     const g = this, C = TXT.care;
@@ -1028,10 +1042,12 @@
     g.vehicles = g.vehicles.filter(function (v) {
       if (g.t < v.eta) return true;
       const u = g.units[v.uid];
-      if (u.fighting || u.contact) { if (!v.told) { v.told = true; if (!told) g.say('bn', C.evacWait, { chat: 'group', kind: 'evac', noClose: true }); told = true; } v.eta = g.t + 5; return true; }
+      const H = v.mode === 'heli';
+      if (u.fighting || u.contact) { if (!v.told) { v.told = true; if (!told) g.say('bn', H ? C.heliWait : C.evacWait, { chat: 'group', kind: 'evac', noClose: true }); told = true; } v.eta = g.t + 5; return true; }
       const n = u.wounded;
-      g.trips.push({ k: 'evac', uid: u.id, pl: g.nearNode(u), t0: g.t, t1: g.t + 20 });  // בדרך חזרה (למפה)
-      if (n) { u.evacuated = (u.evacuated || 0) + n; u.wounded = 0; u.sev = []; u.sevTold = 0; g.meters[u.id].event('medevacDone'); g.note('evac', 'רכב הפינוי אסף ' + n + ' פצועים מ' + g.name(u.id)); g.say(u.id, C.evacPicked, { chat: 'group', kind: 'evac', noClose: true }); }
+      g.trips.push({ k: H ? 'heli' : 'evac', uid: u.id, pl: g.nearNode(u), route: (v.route || ['bayit', g.nearNode(u)]).slice().reverse(), t0: g.t, t1: g.t + (H ? 10 : Math.max(10, v.eta - v.from - 5)) });  // בדרך חזרה (למפה)
+      if (H) g.heliUntil = Math.max(g.heliUntil || 0, g.t + 30);
+      if (n) { u.evacuated = (u.evacuated || 0) + n; u.wounded = 0; u.sev = []; u.sevTold = 0; g.meters[u.id].event('medevacDone'); g.note('evac', (H ? 'המסוק' : 'רכב הפינוי') + ' אסף ' + n + ' פצועים מ' + g.name(u.id)); g.say(u.id, H ? C.heliPicked : C.evacPicked, { chat: 'group', kind: 'evac', noClose: true }); }
       return false;
     });
   };
@@ -1085,7 +1101,7 @@
     go.forEach(function (id) {
       const u = g.units[id], atBase = u.at === 'bayit' && !u.leg;
       const trip = atBase ? 10 : Math.max(15, 10 + Math.round(g.minutes(u, 'bayit') * 0.4));  // משאית = פי 2.5 מהר מהליכה
-      g.convoys.push({ uid: id, from: g.t, eta: g.t + trip, trip: trip, base: atBase, told: false });
+      g.convoys.push({ uid: id, from: g.t, eta: g.t + trip, trip: trip, base: atBase, told: false, route: ['bayit'].concat(path('bayit', g.nearNode(u)) || []) });
       (atBase ? base : road).push({ id: id, m: trip });
     });
     g.note('supply', 'אספקה ל' + names(go.map(function (x) { return x; })) + ' (' + go.map(function (id) { return g.clock(g.convoys.find(function (c) { return c.uid === id; }).eta); }).join(', ') + ')');
@@ -1117,7 +1133,7 @@
       g.refill(u);
       g.note('supply', 'אספקה הגיעה ל' + g.name(u.id));
       g.say(u.id, c.base ? 'התחמשנו מחדש. מלאים.' : S.arrived, { chat: 'group', kind: 'supply', noClose: true });
-      if (!c.base) g.trips.push({ k: 'supply', uid: u.id, pl: g.nearNode(u), t0: g.t, t1: g.t + c.trip - 10 });
+      if (!c.base) g.trips.push({ k: 'supply', uid: u.id, pl: g.nearNode(u), route: (c.route || ['bayit', g.nearNode(u)]).slice().reverse(), t0: g.t, t1: g.t + c.trip - 10 });
       return false;
     });
   };
