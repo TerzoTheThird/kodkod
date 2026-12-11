@@ -74,17 +74,19 @@
     }
   }
 
-  // נקרא מ-boot() אחרי שהכל נטען: אם יש משחק שמור, ממשיכים ממנו
+  // נקרא מ-boot() אחרי שהכל נטען: אם יש משחק שמור, ממשיכים ממנו.
+  // הכפתורים "המשך" / "משחק חדש" עברו למסך הפתיחה (title.js, 10.12), שקורא ל-saved()
   function onBoot() {
     const s = load(KEY, null);
     if (!s || s.v !== VER || !s.seed || !(s.inputs && s.inputs.length) && !(s.t > 1)) return;
-    if (!restore(s)) return;
-    const go = $('go');
-    go.textContent = 'המשך מ-' + A.G.clock();
-    const fresh = document.createElement('button');
-    fresh.type = 'button'; fresh.className = 'fresh'; fresh.textContent = 'משחק חדש במקום';
-    fresh.onclick = function () { A.start(); go.textContent = 'התחל'; fresh.remove(); go.click(); };
-    go.insertAdjacentElement('afterend', fresh);
+    restore(s);
+  }
+
+  // יש משחק ששווה להמשיך? (שלחת משהו, או שהזמן זז). מחזיר את השעה, או null
+  function saved() {
+    const s = load(KEY, null);
+    if (!s || s.v !== VER || !s.seed || !(s.inputs && s.inputs.length) && !(s.t > 1)) return null;
+    return { clock: s.clock || '', won: !!s.won };
   }
 
   setInterval(save, 5000);
@@ -127,7 +129,7 @@
       while (!put(ISSUES, kept) && kept.length > 1) kept = kept.slice(1); // המקום במכשיר נגמר: מוותרים על הישנים
       save();
       A.redraw();
-      send(kept).then(function (ok) { A.toast(ok ? '🚩 נשמר. תודה!' : '🚩 נשמר במכשיר. כדי לשלוח: 🚩 ← "הורד קובץ דיווח".'); });
+      send(kept).then(function (ok) { A.toast(ok ? 'הדיווח נשמר. תודה!' : 'הדיווח נשמר במכשיר. כדי לשלוח: כפתור הדיווח בכותרת ← "הורד קובץ דיווח".'); });
     });
   }
 
@@ -157,5 +159,5 @@
     $('msgs').addEventListener('click', function (e) { const f = e.target.closest && e.target.closest('[data-flag]'); if (f) { e.stopPropagation(); flag(f.dataset.flag); } });
   }
 
-  window.ArafelSave = { onStart: onStart, onBoot: onBoot, init: init, flag: flag, flagged: flagged, save: save, download: download };
+  window.ArafelSave = { onStart: onStart, onBoot: onBoot, saved: saved, init: init, flag: flag, flagged: flagged, save: save, download: download };
 })();

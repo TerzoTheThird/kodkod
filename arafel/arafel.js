@@ -45,6 +45,8 @@
   const SCR = {}; // איפה כל יחידה צוירה (לאפקטים)
   const INIT = { p1: 'א', p2: 'ק', p3: 'ע', p4: 'ס' }; // כמו בניסוי: אלפא, קמולוס, אומגה, סוויס
 
+  // הזמן רץ רק כשאין מסך מעל המפה: התדריך, או מסך הפתיחה (title.js, 10.12)
+  const running = function () { return $('brief').hidden && $('title').hidden; };
   const nameOf = function (id) { return id === 'group' ? 'קבוצתי' : id === 'player' ? 'אתה' : (CH[id] ? CH[id].name : id); };
   const roleOf = function (id) { return id === 'group' ? 'כל המפקדים' : (CH[id] ? CH[id].role : ''); };
   const shortRole = function (id) { return { bn: 'מג"ד', intel: 'מודיעין', deputy: 'סגן', group: 'כולם' }[id] || roleOf(id); };
@@ -78,7 +80,7 @@
   }
   const routeOf = function (a, b) { const k = a + '|' + b; if (!ROUTE[k] && EDGE[k]) ROUTE[k] = smoothRoute(EDGE[k]); return ROUTE[k]; };
   function legF(u) { // כמה מהקטע עברו, כולל חלק הדקה שכבר עבר בשעון (acc)
-    const tot = u.leg.total || 1, part = S.speed && $('brief').hidden ? Math.min(.999, acc) : 0;
+    const tot = u.leg.total || 1, part = S.speed && running() ? Math.min(.999, acc) : 0;
     return Math.min(1, Math.max(0, (tot - u.leg.left + part) / tot));
   }
   function unitXY(u) {
@@ -459,7 +461,7 @@
   // פינוי ואספקה על המפה (Maul, 6.12: "תוסיף פינוי", "דרך להעביר אספקה"): רכב פינוי, משאית אספקה, אלונקות ונושאים בדרך.
   // רק ציור: המיקום מחושב מהזמנים שהמנוע שומר (from / eta / until / back), לאורך הדרכים (route). מסוק בקו ישר
   function drawLogistics(at, txt, hq) {
-    const T = G.t + (S.speed && $('brief').hidden ? Math.min(.999, acc) : 0), k = 1 / V.s;
+    const T = G.t + (S.speed && running() ? Math.min(.999, acc) : 0), k = 1 / V.s;
     const cl = function (x) { return Math.max(0, Math.min(1, x)); };
     const mid = function (a, b, f) { return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; };
     const pl = function (id) { return M.places[id] ? ctrNc(M.places[id]) : hq; };
@@ -732,7 +734,7 @@
     box.innerHTML = list.map(function (m) {
       const me = m.from === 'player';
       const body = esc(m.text).replace(/\b(\d{4})\b/g, function (s) { return nc(s).c < M.cols && nc(s).r < M.rows ? '<span class="nc" data-nc="' + s + '">' + s + '</span>' : s; });
-      return '<div class="m ' + (me ? 'me' : 'them') + '">' + (S.chat === 'group' && !me ? '<span class="w">' + esc(nameOf(m.from)) + '</span>' : '') + body + '<span class="t">' + esc(m.time) + (me ? '' : '<span class="fl' + (window.ArafelSave && window.ArafelSave.flagged(m.id) ? ' on' : '') + '" data-flag="' + esc(m.id) + '" title="משהו השתבש בהודעה הזאת" role="button">🚩</span>') + '</span></div>';
+      return '<div class="m ' + (me ? 'me' : 'them') + '">' + (S.chat === 'group' && !me ? '<span class="w">' + esc(nameOf(m.from)) + '</span>' : '') + body + '<span class="t">' + esc(m.time) + (me ? '' : '<span class="fl' + (window.ArafelSave && window.ArafelSave.flagged(m.id) ? ' on' : '') + '" data-flag="' + esc(m.id) + '" title="משהו השתבש בהודעה הזאת" role="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5L21.5 20h-19z"/><path d="M12 9.5v5M12 17.2v.3"/></svg></span>') + '</span></div>';
     }).join('') || '<div class="empty">אין עדיין הודעות כאן. אפשר לכתוב.</div>';
     if (atEnd || list.length && list[list.length - 1].from === 'player') box.scrollTop = box.scrollHeight;
   }
@@ -842,6 +844,7 @@
     intelMark(m);
     if (m.from !== 'player') {
       lastMsg = m;
+      if (window.ArafelSettings && running()) window.ArafelSettings.blip(); // צליל לפי ההגדרות (10.12)
       $('txTime').textContent = m.time; $('txBody').textContent = nameOf(m.from) + (m.chat === 'group' ? ' (קבוצתי)' : '') + ': ' + m.text;
       if (m.chat !== S.chat) unread[m.chat] = (unread[m.chat] || 0) + 1;
     }
@@ -860,10 +863,10 @@
   $('bellBtn').onclick = function () {
     notifyOn = !notifyOn; try { localStorage.setItem(NKEY, notifyOn ? 'on' : 'off'); } catch (e) { /* */ }
     drawBell(); if (notifyOn) askSysPermission();
-    toast(notifyOn ? '🔔 התראות פועלות: כוח שהגיע והודעות חדשות.' : '🔕 התראות כבויות.');
+    toast(notifyOn ? 'התראות פועלות: כוח שהגיע והודעות חדשות.' : 'התראות כבויות.');
   };
   function notify(m) {
-    if (quiet || !notifyOn) return;
+    if (quiet || !notifyOn || !running()) return; // מעל מסך הפתיחה או התדריך לא קופצות התראות (ההודעות בצ'אט)
     const kind = (m.debug && m.debug.kind) || '', arr = kind === 'arrived', alarm = ALARM.indexOf(kind) !== -1;
     const seen = !document.hidden && S.chat === m.chat;
     if (seen && !arr && !alarm) return;
@@ -995,7 +998,7 @@
   $('tasks').addEventListener('click', function (e) { const b = e.target.closest('[data-task],[data-ask]'); if (!b) return; openChat(b.dataset.task || b.dataset.ask); });
   setInterval(function () {
     drawTasks();
-    if (!G || !S.speed || !$('brief').hidden) return;
+    if (!G || !S.speed || !running()) return;
     acc += S.speed / 4;
     let changed = false;
     while (acc >= 1) { acc--; G.step(); changed = true; }
@@ -1061,8 +1064,10 @@
       $('browserNote').hidden = chromium || ios;
       $('go').onclick = function () { $('brief').hidden = true; openChat('group'); if (notifyOn) askSysPermission(); };
       drawBell();
+      window.dispatchEvent(new Event('arafel:ready')); // למסך הפתיחה (title.js)
     } catch (err) {
       $('loading').textContent = 'לא הצלחתי לטעון את ערפל: ' + err.message;
+      window.dispatchEvent(new CustomEvent('arafel:error', { detail: err.message }));
       console.error(err);
     }
   }
@@ -1073,7 +1078,8 @@
     get MARKS() { return MARKS; }, set MARKS(v) { MARKS = v; },
     get markSeq() { return markSeq; }, set markSeq(v) { markSeq = v; },
     get won() { return won; }, set won(v) { won = v; },
-    start: start, toast: toast, openChat: function (id) { openChat(id); },
+    start: start, toast: toast, openChat: function (id) { openChat(id); }, closeChat: function () { if (S.chat) closeChat(); },
+    setNotify: function (on) { notifyOn = !!on; drawBell(); if (on) askSysPermission(); }, // מההגדרות במסך הפתיחה
     quiet: function (v) { quiet = v; },
     setSpeed: function (s) { const b = document.querySelector('#speed [data-s="' + s + '"]'); if (b) b.click(); },
     redraw: function () { if (S.chat) drawMsgs(); },
