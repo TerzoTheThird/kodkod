@@ -671,3 +671,14 @@ a.arafel-link:hover, a.arafel-link:focus-visible { border-color: #5cc8ff; }
 .mastery .known { background: var(--green); } .mastery .mid { background: #3f8a5e; }
 .mastery .weak { background: var(--amber); } .mastery .new { background: var(--line2); }
 .vm-score { font-size: 2.4rem; font-weight: bold; color: var(--green); direction: ltr; text-align: end; line-height: 1.1; }
+
+/* משפט מתחלף ו-INFESTISSUMAM (13.12) */
+.vm-quote { margin: 0 0 16px; max-width: 640px; cursor: pointer; }
+.vm-quote blockquote { margin: 0; padding: 6px 14px; border-right: 2px solid var(--amber); text-align: right; color: #c9d3cc;
+  font-family: var(--sans); font-style: italic; font-size: 1rem; line-height: 1.6; }
+.vm-quote blockquote::before { content: '"'; color: var(--amber); }
+.vm-quote blockquote::after { content: '"'; color: var(--amber); }
+.vm-quote:hover blockquote, .vm-quote:focus-visible blockquote { color: var(--text); border-color: var(--green); }
+.vm-quote.in blockquote { animation: vm-up .5s ease-out both; }
+.vm-motto { text-align: center; margin: 34px 0 6px; color: var(--green); opacity: .55; letter-spacing: .5em; font-size: .9rem;
+  text-shadow: 0 0 12px rgba(125,227,161,.4); padding-inline-start: .5em; cursor: default; user-select: none; }

@@ -3,7 +3,7 @@
  * רשת קודם: כשיש חיבור תמיד מקבלים את הגרסה החדשה, והעותק מתעדכן. בלי חיבור, העותק.
  * כשמשנים את רשימת הקבצים כאן, מעלים את מספר הגרסה ב-CACHE.
  */
-const CACHE = 'kodkod-v7';
+const CACHE = 'kodkod-v10';
 
 const CORE = [
   './', 'index.html', 'manifest.webmanifest',

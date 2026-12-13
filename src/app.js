@@ -5,8 +5,8 @@
   'use strict';
   const K = window.KodKod;
   const S = window.KodKodSound;
-  const VERSION = '1.7'; // מעלים כשמעדכנים את האתר עם שינוי שהשחקן רואה
-  const BUILD = '13.12.26 · dfae30a+'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
+  const VERSION = '1.8'; // מעלים כשמעדכנים את האתר עם שינוי שהשחקן רואה
+  const BUILD = '13.12.26 · 99b50bf+'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
   const DEV = /[?&]dev=1/.test(location.search);
   const FAST = /[?&]fast=1/.test(location.search);
   const appEl = document.getElementById('app');
@@ -278,6 +278,7 @@
     const t = el('h2', 'vermilion', 'VERMILION');
     t.dataset.text = 'VERMILION';
     hero.append(el('div', 'vm-kicker', 'ארכיון ידע · קודקוד'), t, el('div', 'sub', 'העז לדעת'));
+    hero.appendChild(quoteBox());
     const stats = el('div', 'vm-stats');
     [[pages.length, 'ערכים'], [nRead, 'קראת'], [nQ, 'שאלות תרגול']].forEach(function (x) {
       const s = el('div', 'vm-stat');
@@ -363,6 +364,49 @@
       wrap.appendChild(list);
     }
     if (wiki.generated) wrap.appendChild(el('p', 'muted small', 'עודכן: ' + new Date(wiki.generated).toLocaleDateString('he-IL')));
+    // ביצת פסחא (Maul 13.12): 10 לחיצות על המילה פותחות סרטון, בדיוק מדקה 2:00
+    const motto = el('div', 'vm-motto', 'INFESTISSUMAM');
+    let taps = 0, tapT = 0;
+    motto.addEventListener('click', function () {
+      const now = Date.now();
+      taps = now - tapT < 1500 ? taps + 1 : 1; tapT = now;
+      if (taps >= 10) { taps = 0; window.open('https://www.youtube.com/watch?v=FHL1606_TP4&t=120s', '_blank', 'noopener'); }
+    });
+    wrap.appendChild(motto);
+  }
+
+  /* משפט מתחלף בראש הבית, כמו במסך הפתיחה של ערפל (Maul 13.12). אותו מקור: "שונות/משפטים.md" בכספת,
+   * שמועתק ל-arafel/lib/sentences.md (tools/sync_arafel.py, רץ גם ב-make_site). לחיצה = משפט אחר. */
+  let QUOTES = null, quoteI = -1;
+  function nextQuote() {
+    if (!QUOTES || !QUOTES.length) return;
+    let i = Math.floor(Math.random() * QUOTES.length);
+    if (QUOTES.length > 1 && i === quoteI) i = (i + 1) % QUOTES.length;
+    quoteI = i;
+  }
+  function quoteBox() {
+    const f = el('figure', 'vm-quote');
+    f.tabIndex = 0; f.setAttribute('role', 'button'); f.setAttribute('aria-label', 'משפט. לחיצה: משפט אחר');
+    const bq = el('blockquote'); bq.dir = 'auto'; f.appendChild(bq);
+    const show = function () {
+      if (!QUOTES || !QUOTES.length) { f.hidden = true; return; }
+      if (quoteI < 0) nextQuote();
+      f.hidden = false; bq.textContent = QUOTES[quoteI];
+      f.classList.remove('in'); void f.offsetWidth; f.classList.add('in');
+    };
+    const other = function () { nextQuote(); show(); };
+    f.addEventListener('click', other);
+    f.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); other(); } });
+    if (QUOTES) show();
+    else {
+      f.hidden = true;
+      QUOTES = [];
+      fetch('arafel/lib/sentences.md', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (md) {
+        QUOTES = md.replace(/\r/g, '').split('\n').map(function (l) { return l.trim().replace(/^[-*]\s+/, '').replace(/^["“”״]+|["“”״]+$/g, '').trim(); }).filter(Boolean);
+        if (f.isConnected) show();
+      }).catch(function () {});
+    }
+    return f;
   }
 
   function drawWikiFolder(wrap, path) {
@@ -427,7 +471,7 @@
     const m = meta().get(p.path), qs = questionsFor(p.path);
     const info = el('div', 'vm-meta');
     info.appendChild(el('span', null, '⏱ ' + m.min + ' דק׳ קריאה'));
-    if (qs.length) info.appendChild(el('span', 'q', '✎ ' + Math.min(3, qs.length) + ' שאלות בסוף'));
+    if (qs.length) info.appendChild(el('span', 'q', '✎ ' + Math.min(4, qs.length) + ' שאלות בסוף'));
     if (readMap()[p.path]) info.appendChild(el('span', 'ok', '✓ נקרא'));
     head.appendChild(info);
 
@@ -556,7 +600,7 @@
 
   const quizShown = {}, quizGraded = {};
   function drawQuiz(wrap, p) {
-    const qs = questionsFor(p.path).slice(0, 3);
+    const qs = questionsFor(p.path).slice(0, 4); // עד 4 (Maul ביקש עוד שאלות במלחמות, 13.12)
     if (!qs.length) return;
     const box = el('section', 'panel recall');
     box.appendChild(el('h3', null, 'בדוק את עצמך'));
