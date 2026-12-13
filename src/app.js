@@ -6,7 +6,7 @@
   const K = window.KodKod;
   const S = window.KodKodSound;
   const VERSION = '1.7'; // מעלים כשמעדכנים את האתר עם שינוי שהשחקן רואה
-  const BUILD = '11.12.26 · a9e5db9'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
+  const BUILD = '13.12.26 · dfae30a+'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
   const DEV = /[?&]dev=1/.test(location.search);
   const FAST = /[?&]fast=1/.test(location.search);
   const appEl = document.getElementById('app');
@@ -135,9 +135,12 @@
   let wikiAnchor = null;
   let wikiStack = [];          // היסטוריה ל"חזרה"
   let wikiQuery = '';
-  const wikiOpenFolders = new Set();
+  const R = window.KodKodRecall;
+  let recall = null;           // { [נתיב דף]: [שאלות] } מתוך content/recall.md
+  let review = null;           // חזרה יומית פתוחה: { queue, i, shown, first: {id: ידע?}, again: {} }
 
   function openWiki(path, anchor) {
+    review = null;
     if (screen === 'wiki' && (path !== wikiPage)) wikiStack.push(wikiPage);
     if (screen !== 'wiki') wikiStack = [];
     wikiPage = path; wikiAnchor = anchor || null;
@@ -150,7 +153,76 @@
     fetch('wiki/index.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       wiki = W.buildIndex(d);
       if (screen === 'wiki') draw();
-    }).catch(function () { wiki = 'error'; if (screen === 'wiki') draw(); });
+      return fetch('content/recall.md', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; });
+    }).then(function (md) {
+      if (typeof md !== 'string') return;
+      recall = {};
+      R.parse(md).forEach(function (sec) {
+        const p = W.resolve(wiki, sec.page);
+        if (!p) { if (DEV) console.warn('recall.md: אין דף בשם', sec.page); return; }
+        sec.questions.forEach(function (q) { q.path = p.path; });
+        recall[p.path] = (recall[p.path] || []).concat(sec.questions);
+      });
+      if (screen === 'wiki') draw();
+    }).catch(function () { if (wiki === 'loading') wiki = 'error'; if (screen === 'wiki') draw(); });
+  }
+
+  /* עיצוב "חי" של Vermilion (13.12): בית עם כותרת, נתונים וחזרה יומית; תיקיות כאריחים;
+   * מסך תיקייה עם כרטיסי ערכים; דף ערך עם זמן קריאה, פס התקדמות, תוכן עניינים, ושרשרת "ממשיכים".
+   * "נקרא" נשמר במכשיר (kodkod.wiki.read), וגם הערכים האחרונים שנפתחו (kodkod.wiki.recent).
+   * תיקייה נפתחת כ-wikiPage = 'dir:' + שם, כך שהיא נכנסת להיסטוריה של "חזרה" כמו דף. */
+
+  const READ_KEY = 'kodkod.wiki.read', RECENT_KEY = 'kodkod.wiki.recent';
+  let wikiMeta = null; // לכל דף: תקציר, דקות קריאה, קישורים יוצאים ונכנסים (מחושב פעם אחת)
+
+  function meta() {
+    if (wikiMeta) return wikiMeta;
+    wikiMeta = new Map();
+    const LINKS = /\[\[([^\]|#]*?)(?:#[^\]|]*?)?(?:\\?\|[^\]]*)?\]\]/g;
+    wiki.pages.forEach(function (p) {
+      const txt = W.plain(p.content).trim();
+      const words = txt ? txt.split(' ').length : 0;
+      let snip = txt.slice(0, 120);
+      if (txt.length > 120) snip = snip.replace(/\s\S*$/, '') + '…';
+      const out = new Set();
+      let m; LINKS.lastIndex = 0;
+      while ((m = LINKS.exec(p.content))) {
+        const d = m[1] && W.resolve(wiki, m[1]);
+        if (d && d.path !== p.path) out.add(d.path);
+      }
+      wikiMeta.set(p.path, { snip: snip, min: Math.max(1, Math.round(words / 180)), words: words, out: out, inn: new Set() });
+    });
+    wikiMeta.forEach(function (m, path) { m.out.forEach(function (o) { wikiMeta.get(o).inn.add(path); }); });
+    return wikiMeta;
+  }
+  function readMap() { return store.get(READ_KEY, {}); }
+  function markRead(path) {
+    const r = readMap();
+    if (r[path]) return;
+    r[path] = Date.now(); store.set(READ_KEY, r);
+  }
+  function pushRecent(path) {
+    const r = store.get(RECENT_KEY, []).filter(function (x) { return x !== path; });
+    r.unshift(path); store.set(RECENT_KEY, r.slice(0, 8));
+  }
+  const byHe = function (a, b) { return a.localeCompare(b, 'he', { numeric: true }); };
+  const byTitle = function (a, b) { return byHe(a.title, b.title); };
+  function folderNode(path) {
+    let node = W.tree(wiki);
+    String(path).split('/').filter(Boolean).forEach(function (seg) { node = node && node.folders[seg]; });
+    return node || null;
+  }
+  function allPagesIn(node) {
+    let out = node.pages.slice();
+    Object.keys(node.folders).forEach(function (k) { out = out.concat(allPagesIn(node.folders[k])); });
+    return out;
+  }
+  // צבע וסימן קבוע לכל תיקייה בבית (לפי הסדר), כדי שכל אחת תהיה מוכרת לעין
+  const TINTS = ['green', 'amber', 'cyan', 'red', 'violet'];
+  function tintOf(name) {
+    const names = Object.keys(W.tree(wiki).folders).sort(byHe);
+    const i = Math.max(0, names.indexOf(String(name).split('/')[0]));
+    return { tint: TINTS[i % TINTS.length], code: (i + 1 < 10 ? '0' : '') + (i + 1) };
   }
 
   function drawWiki(root) {
@@ -161,80 +233,177 @@
       wrap.appendChild(el('p', 'muted', 'לא הצלחתי לטעון את Vermilion. (בפיתוח: python tools/build.py)'));
       root.appendChild(wrap); return;
     }
-    if (wikiPage) drawWikiPage(wrap); else drawWikiHome(wrap);
+    if (review) drawReview(wrap);
+    else if (wikiPage === 'practice') drawPractice(wrap);
+    else if (wikiPage && wikiPage.indexOf('dir:') === 0) drawWikiFolder(wrap, wikiPage.slice(4));
+    else if (wikiPage) drawWikiPage(wrap);
+    else drawWikiHome(wrap);
     root.appendChild(wrap);
   }
 
+  // כרטיס ערך: כותרת, תקציר, ומה כבר עשית איתו (נקרא, שאלות)
   function pageButton(p, snippet, locked) {
-    const b = btn('wiki-item', null, function () { openWiki(p.path); });
+    const b = btn('wiki-item' + (readMap()[p.path] ? ' read' : ''), null, function () { openWiki(p.path); });
+    const m = meta().get(p.path);
     b.appendChild(el('span', 'wiki-title', (locked ? '🔒 ' : '') + p.title));
-    if (snippet) b.appendChild(el('span', 'wiki-snippet', snippet));
+    const s = snippet != null ? snippet : (locked ? 'ספוילר לתיק שעוד לא שיחקת.' : m.snip);
+    if (s) b.appendChild(el('span', 'wiki-snippet', s));
+    const foot = el('span', 'wiki-foot');
+    if (!locked && m.words) foot.appendChild(el('span', null, m.min + ' דק׳'));
+    const nq = locked ? 0 : questionsFor(p.path).length;
+    if (nq) foot.appendChild(el('span', 'q', nq + ' שאלות'));
+    if (readMap()[p.path]) foot.appendChild(el('span', 'ok', '✓ נקרא'));
+    if (foot.childNodes.length) b.appendChild(foot);
     return b;
   }
 
-  function drawWikiHome(wrap) {
-    wrap.append(el('h2', 'vermilion', 'VERMILION'),
-      el('div', 'sub', 'העז לדעת'));
-    const search = el('input', 'wiki-search');
-    search.type = 'search';
-    search.placeholder = 'חיפוש בוויקי…';
-    search.value = wikiQuery;
-    search.dataset.keep = 'wiki-search';
-    search.addEventListener('input', function () { wikiQuery = search.value; draw(); });
-    wrap.appendChild(search);
-
-    if (W.norm(wikiQuery).length >= 2) {
-      const res = W.search(wiki, wikiQuery, function (p) { return spoilerLocked(p.path); });
-      const list = el('div', 'wiki-list');
-      if (!res.length) list.appendChild(el('p', 'muted', 'לא נמצא כלום.'));
-      res.slice(0, 40).forEach(function (r) { list.appendChild(pageButton(r.page, r.snippet, r.locked)); });
-      wrap.appendChild(list);
-      return;
-    }
-
-    // עץ תיקיות: כל תיקייה נפתחת ונסגרת, וזוכרת את המצב כשהמסך מצויר מחדש
-    const byHe = function (a, b) { return a.localeCompare(b, 'he'); };
-    function folderInto(node, path, target) {
-      Object.keys(node.folders).sort(byHe).forEach(function (name) {
-        const sub = node.folders[name];
-        const full = path ? path + '/' + name : name;
-        const d = el('details', 'wiki-folder');
-        d.open = wikiOpenFolders.has(full);
-        d.addEventListener('toggle', function () { if (d.open) wikiOpenFolders.add(full); else wikiOpenFolders.delete(full); });
-        d.appendChild(el('summary', null, name));
-        const inner = el('div', 'wiki-folder-body');
-        folderInto(sub, full, inner); // תת-תיקיות קודם, ואז הדפים
-        sub.pages.slice().sort(function (a, b) { return byHe(a.title, b.title); }).forEach(function (p) {
-          inner.appendChild(pageButton(p, null, spoilerLocked(p.path)));
-        });
-        d.appendChild(inner);
-        target.appendChild(d);
-      });
-    }
-    const box = el('div', 'wiki-tree');
-    const root = W.tree(wiki);
-    folderInto(root, '', box);
-    // דפים שיושבים ישר בראש הוויקי (למשל אחרי שתיקיית "מערך למידה" הוצאה החוצה)
-    root.pages.slice().sort(function (a, b) { return byHe(a.title, b.title); }).forEach(function (p) {
-      box.appendChild(pageButton(p, null, spoilerLocked(p.path)));
-    });
-    wrap.appendChild(box);
-    if (wiki.generated) wrap.appendChild(el('p', 'muted small', 'עודכן: ' + new Date(wiki.generated).toLocaleDateString('he-IL')));
-  }
-
-  function drawWikiPage(wrap) {
-    const p = wiki.byPath.get(wikiPage);
+  function wikiBar(label) {
     const top = el('div', 'bar');
     top.append(
       btn('', '› ' + (wikiStack.length && wikiStack[wikiStack.length - 1] ? 'חזרה' : 'Vermilion'), function () {
         wikiPage = wikiStack.length ? wikiStack.pop() : null; wikiAnchor = null; draw(); window.scrollTo(0, 0);
       }),
-      btn('tag-btn', 'VERMILION', function () { wikiStack = []; wikiPage = null; draw(); window.scrollTo(0, 0); })
+      btn('tag-btn', label || 'VERMILION', function () { wikiStack = []; wikiPage = null; draw(); window.scrollTo(0, 0); })
     );
-    wrap.appendChild(top);
+    return top;
+  }
+
+  function drawWikiHome(wrap) {
+    const pages = wiki.pages, read = readMap();
+    const nRead = pages.filter(function (p) { return read[p.path]; }).length;
+    const nQ = allQuestions().length;
+
+    const hero = el('header', 'vm-hero');
+    hero.appendChild(el('div', 'scan'));
+    const t = el('h2', 'vermilion', 'VERMILION');
+    t.dataset.text = 'VERMILION';
+    hero.append(el('div', 'vm-kicker', 'ארכיון ידע · קודקוד'), t, el('div', 'sub', 'העז לדעת'));
+    const stats = el('div', 'vm-stats');
+    [[pages.length, 'ערכים'], [nRead, 'קראת'], [nQ, 'שאלות תרגול']].forEach(function (x) {
+      const s = el('div', 'vm-stat');
+      s.append(el('b', null, String(x[0])), el('span', null, x[1]));
+      stats.appendChild(s);
+    });
+    hero.appendChild(stats);
+    const bar = el('div', 'vm-progress'); const fill = el('i');
+    fill.style.width = (pages.length ? Math.round(100 * nRead / pages.length) : 0) + '%';
+    bar.appendChild(fill); hero.appendChild(bar);
+    wrap.appendChild(hero);
+
+    const sw = el('div', 'wiki-searchwrap');
+    const search = el('input', 'wiki-search');
+    search.type = 'search';
+    search.placeholder = 'חיפוש בכל הערכים…';
+    search.value = wikiQuery;
+    search.dataset.keep = 'wiki-search';
+    search.addEventListener('input', function () { wikiQuery = search.value; draw(); });
+    sw.appendChild(search);
+    wrap.appendChild(sw);
+
+    if (W.norm(wikiQuery).length >= 2) {
+      const res = W.search(wiki, wikiQuery, function (p) { return spoilerLocked(p.path); });
+      wrap.appendChild(el('div', 'vm-label', res.length ? res.length + ' תוצאות' : 'לא נמצא כלום'));
+      const list = el('div', 'wiki-cards');
+      res.slice(0, 40).forEach(function (r) { list.appendChild(pageButton(r.page, r.snippet || null, r.locked)); });
+      wrap.appendChild(list);
+      return;
+    }
+
+    // שורת פעולה: חזרה יומית, המשך קריאה, ערך אקראי
+    const row = el('div', 'vm-row');
+    drawReviewBox(row);
+    const recent = store.get(RECENT_KEY, []).map(function (x) { return wiki.byPath.get(x); }).filter(Boolean);
+    const last = recent[0];
+    if (last) {
+      const c = btn('panel vm-action', null, function () { openWiki(last.path); });
+      c.append(el('h3', null, read[last.path] ? 'קראת לאחרונה' : 'להמשיך לקרוא'), el('div', 'vm-action-title', last.title),
+        el('span', 'muted small', W.displayFolder(last.folder).join(' › ')));
+      row.appendChild(c);
+    }
+    if (nQ) {
+      const st = store.get(RECALL_KEY, {});
+      const known = allQuestions().filter(function (q) { return st[q.id] && st[q.id].b >= 2; }).length;
+      const c = btn('panel vm-action vm-practice', null, function () { openWiki('practice'); });
+      c.append(el('h3', null, 'תרגול'), el('div', 'vm-action-title', '✎ ' + nQ + ' שאלות, מתי שבא לך'),
+        el('span', 'muted small', known ? 'אתה שולט ב-' + known + ' מהן' : 'לפי תיק, או הכול מעורבב'));
+      row.appendChild(c);
+    }
+    const unread = pages.filter(function (p) { return !read[p.path] && !spoilerLocked(p.path) && meta().get(p.path).words > 30; });
+    const pool = unread.length ? unread : pages.filter(function (p) { return !spoilerLocked(p.path); });
+    if (pool.length) {
+      const c = btn('panel vm-action vm-random', null, function () { openWiki(pool[Math.floor(Math.random() * pool.length)].path); });
+      c.append(el('h3', null, 'ערך אקראי'), el('div', 'vm-action-title', '🎲 תפתיע אותי'),
+        el('span', 'muted small', unread.length ? 'מתוך ' + unread.length + ' שעוד לא קראת' : 'קראת הכול. כל הכבוד.'));
+      row.appendChild(c);
+    }
+    wrap.appendChild(row);
+
+    wrap.appendChild(el('div', 'vm-label', 'תיקים'));
+    const root = W.tree(wiki);
+    const grid = el('div', 'vm-folders');
+    Object.keys(root.folders).sort(byHe).forEach(function (name) {
+      const all = allPagesIn(root.folders[name]);
+      const done = all.filter(function (p) { return read[p.path]; }).length;
+      const tt = tintOf(name);
+      const tile = btn('vm-folder tint-' + tt.tint, null, function () { openWiki('dir:' + name); });
+      const subs = Object.keys(root.folders[name].folders).sort(byHe);
+      tile.append(el('span', 'vm-code', tt.code), el('span', 'vm-fname', name),
+        el('span', 'vm-fsub', subs.length ? subs.slice(0, 3).join(' · ') + (subs.length > 3 ? ' …' : '') : all.slice(0, 3).map(function (p) { return p.title; }).join(' · ')));
+      const pr = el('span', 'vm-fprog'); const pf = el('i');
+      pf.style.width = Math.round(100 * done / all.length) + '%';
+      pr.appendChild(pf);
+      tile.append(pr, el('span', 'vm-fcount', all.length + ' ערכים' + (done ? ' · ' + done + ' נקראו' : '')));
+      grid.appendChild(tile);
+    });
+    wrap.appendChild(grid);
+    if (root.pages.length) {
+      wrap.appendChild(el('div', 'vm-label', 'עוד'));
+      const list = el('div', 'wiki-cards');
+      root.pages.slice().sort(byTitle).forEach(function (p) { list.appendChild(pageButton(p, null, spoilerLocked(p.path))); });
+      wrap.appendChild(list);
+    }
+    if (wiki.generated) wrap.appendChild(el('p', 'muted small', 'עודכן: ' + new Date(wiki.generated).toLocaleDateString('he-IL')));
+  }
+
+  function drawWikiFolder(wrap, path) {
+    wrap.appendChild(wikiBar());
+    const node = folderNode(path);
+    if (!node) { wrap.appendChild(el('p', 'muted', 'התיקייה לא נמצאה.')); return; }
+    const tt = tintOf(path), segs = path.split('/');
+    const head = el('header', 'vm-fhead tint-' + tt.tint);
+    head.append(el('span', 'vm-code', 'תיק ' + tt.code), el('h2', null, segs[segs.length - 1]));
+    const all = allPagesIn(node), read = readMap();
+    const done = all.filter(function (p) { return read[p.path]; }).length;
+    head.appendChild(el('div', 'sub', all.length + ' ערכים · קראת ' + done));
+    wrap.appendChild(head);
+    function section(n, title) {
+      if (n.pages.length) {
+        if (title) wrap.appendChild(el('div', 'vm-label', title));
+        const list = el('div', 'wiki-cards');
+        n.pages.slice().sort(byTitle).forEach(function (p) { list.appendChild(pageButton(p, null, spoilerLocked(p.path))); });
+        wrap.appendChild(list);
+      }
+      Object.keys(n.folders).sort(byHe).forEach(function (k) { section(n.folders[k], (title ? title + ' › ' : '') + k); });
+    }
+    section(node, '');
+  }
+
+  function drawWikiPage(wrap) {
+    const p = wiki.byPath.get(wikiPage);
+    wrap.appendChild(wikiBar());
     if (!p) { wrap.appendChild(el('p', 'muted', 'הדף לא נמצא. אולי הוא הוסר או שונה שמו בוויקי.')); return; }
 
-    wrap.append(el('div', 'crumbs', W.displayFolder(p.folder).join(' › ')), el('h2', null, p.title));
+    const segs = W.displayFolder(p.folder);
+    const crumbs = el('div', 'crumbs');
+    segs.forEach(function (s, i) {
+      if (i) crumbs.appendChild(document.createTextNode(' › '));
+      const full = segs.slice(0, i + 1).join('/');
+      crumbs.appendChild(btn('crumb', s, function () { openWiki('dir:' + full); }));
+    });
+    const tt = tintOf(segs[0] || '');
+    const head = el('header', 'vm-phead tint-' + tt.tint);
+    head.append(crumbs, el('h2', null, p.title));
+    wrap.appendChild(head);
 
     if (spoilerLocked(p.path)) {
       const box = el('div', 'panel warn spoiler');
@@ -254,6 +423,14 @@
       wrap.appendChild(el('p', 'muted', 'הדף הזה עוד ריק בוויקי. הוא יתמלא בעדכון הבא.'));
       return;
     }
+    pushRecent(p.path);
+    const m = meta().get(p.path), qs = questionsFor(p.path);
+    const info = el('div', 'vm-meta');
+    info.appendChild(el('span', null, '⏱ ' + m.min + ' דק׳ קריאה'));
+    if (qs.length) info.appendChild(el('span', 'q', '✎ ' + Math.min(3, qs.length) + ' שאלות בסוף'));
+    if (readMap()[p.path]) info.appendChild(el('span', 'ok', '✓ נקרא'));
+    head.appendChild(info);
+
     // קישורים פנימיים נשארים באפליקציה, חיצוניים נפתחים בלשונית חדשה
     art.addEventListener('click', function (ev) {
       const a = ev.target.closest('a');
@@ -261,14 +438,309 @@
       if (a.dataset.wiki) { ev.preventDefault(); openWiki(a.dataset.wiki, a.dataset.anchor); }
     });
     art.querySelectorAll('a[href^="http"]').forEach(function (a) { a.target = '_blank'; a.rel = 'noopener'; });
-    art.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(function (h) { h.id = 'h-' + W.norm(h.textContent); });
-    wrap.appendChild(art);
+    const hs = art.querySelectorAll('h1,h2,h3,h4,h5,h6');
+    hs.forEach(function (h) { h.id = 'h-' + W.norm(h.textContent); });
+    // הפסקה הראשונה גדולה קצת יותר, כמו פתיח של כתבה
+    const first = art.querySelector(':scope > p');
+    if (first && first === art.firstElementChild) first.classList.add('lead');
+
+    const body = el('div', 'vm-body');
+    const tocH = Array.prototype.filter.call(hs, function (h) { return /^H[1-3]$/.test(h.tagName) && h.textContent.trim(); });
+    if (tocH.length >= 3) {
+      const toc = el('nav', 'vm-toc');
+      toc.appendChild(el('div', 'vm-label', 'בערך הזה'));
+      tocH.forEach(function (h) {
+        toc.appendChild(btn('toc-' + h.tagName.toLowerCase(), h.textContent, function () { h.scrollIntoView({ block: 'start', behavior: 'smooth' }); }));
+      });
+      body.appendChild(toc);
+    }
+    body.appendChild(art);
+    wrap.appendChild(body);
+    drawQuiz(wrap, p);
+    drawNext(wrap, p);
+
+    // פס התקדמות בראש המסך, ו"נקרא" כשמגיעים לסוף הערך
+    const prog = el('div', 'read-progress'); const pi = el('i'); prog.appendChild(pi);
+    wrap.appendChild(prog);
+    const onScroll = function () {
+      if (!art.isConnected) { window.removeEventListener('scroll', onScroll); return; }
+      const r = art.getBoundingClientRect();
+      const done = Math.min(1, Math.max(0, (window.innerHeight - r.top) / Math.max(1, r.height)));
+      pi.style.width = (done * 100).toFixed(1) + '%';
+      if (r.bottom < window.innerHeight + 40) markRead(p.path);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    setTimeout(onScroll, 0);
+
     if (wikiAnchor) {
       setTimeout(function () {
         const target = art.querySelector('[id="h-' + W.norm(wikiAnchor).replace(/"/g, '') + '"]');
         if (target) target.scrollIntoView({ block: 'start' });
       }, 0);
     }
+  }
+
+  // סוף ערך: הבא והקודם באותה תיקייה, וערכים שמקושרים אליו או ממנו
+  function drawNext(wrap, p) {
+    const sib = wiki.pages.filter(function (x) { return x.folder === p.folder; }).sort(byTitle);
+    const i = sib.indexOf(p);
+    const nav = el('div', 'vm-next');
+    if (i > 0) {
+      const b = btn('vm-sib', null, function () { openWiki(sib[i - 1].path); });
+      b.append(el('span', 'muted small', '› הקודם'), el('span', null, sib[i - 1].title));
+      nav.appendChild(b);
+    } else nav.appendChild(el('span'));
+    if (i < sib.length - 1) {
+      const b = btn('vm-sib next', null, function () { openWiki(sib[i + 1].path); });
+      b.append(el('span', 'muted small', 'הבא ‹'), el('span', null, sib[i + 1].title));
+      nav.appendChild(b);
+    }
+    wrap.appendChild(nav);
+    const m = meta().get(p.path);
+    const rel = [];
+    m.out.forEach(function (x) { rel.push(x); });
+    m.inn.forEach(function (x) { if (rel.indexOf(x) === -1) rel.push(x); });
+    const relPages = rel.map(function (x) { return wiki.byPath.get(x); }).filter(function (x) { return x && x !== sib[i - 1] && x !== sib[i + 1]; }).slice(0, 6);
+    if (relPages.length) {
+      wrap.appendChild(el('div', 'vm-label', 'קשור לזה'));
+      const list = el('div', 'wiki-cards');
+      relPages.forEach(function (x) { list.appendChild(pageButton(x, null, spoilerLocked(x.path))); });
+      wrap.appendChild(list);
+    }
+  }
+
+  /* ---------- זכירה: "בדוק את עצמך" בסוף ערך, וחזרה יומית ----------
+   * src/recall.js (התזמון), content/recall.md (השאלות; Maul מאשר כל שאלה עם [x]).
+   * שאלות שלא אושרו מופיעות רק ב-?dev=1, עם תג "טיוטה". ההתקדמות במכשיר: kodkod.recall.v1. */
+
+  const RECALL_KEY = 'kodkod.recall.v1';
+  function questionsFor(path) {
+    return ((recall && recall[path]) || []).filter(function (q) { return q.approved || DEV; });
+  }
+  function allQuestions() {
+    const out = [];
+    if (!recall) return out;
+    Object.keys(recall).forEach(function (path) {
+      if (!spoilerLocked(path)) questionsFor(path).forEach(function (q) { out.push(q); });
+    });
+    return out;
+  }
+
+  // כרטיס אחד: שאלה, "הצג תשובה", ואז ידעתי / לא ידעתי
+  function card(q, shown, onShow, onGrade, extra) {
+    const c = el('div', 'recall-card');
+    const qq = el('p', 'recall-q', q.q);
+    if (!q.approved) qq.prepend(el('span', 'badge', 'טיוטה'), ' ');
+    c.appendChild(qq);
+    if (!shown) {
+      c.appendChild(el('p', 'muted small', 'נסה לענות בראש, ורק אז תציג.'));
+      c.appendChild(btn('btn ghost small', 'הצג תשובה', onShow));
+      return c;
+    }
+    const a = el('div', 'recall-a prose');
+    a.innerHTML = W.render(q.a, wiki, wiki.byPath.get(q.path));
+    a.addEventListener('click', function (ev) {
+      const l = ev.target.closest('a');
+      if (l && l.dataset.wiki) { ev.preventDefault(); review = null; openWiki(l.dataset.wiki, l.dataset.anchor); }
+    });
+    c.appendChild(a);
+    if (onGrade) {
+      const row = el('div', 'recall-grade');
+      row.append(btn('btn small', 'ידעתי', function () { onGrade(true); }),
+        btn('btn ghost small', 'לא ידעתי', function () { onGrade(false); }));
+      c.appendChild(row);
+    }
+    if (extra) c.appendChild(extra);
+    return c;
+  }
+
+  const quizShown = {}, quizGraded = {};
+  function drawQuiz(wrap, p) {
+    const qs = questionsFor(p.path).slice(0, 3);
+    if (!qs.length) return;
+    const box = el('section', 'panel recall');
+    box.appendChild(el('h3', null, 'בדוק את עצמך'));
+    // כל שאלה מתעדכנת במקום, בלי לצייר את כל הדף מחדש (ציור מלא הקפיץ את המסך, Maul 13.12)
+    function slot(q) {
+      if (quizGraded[q.id] !== undefined) {
+        const done = card(q, true, null, null);
+        const c = store.get(RECALL_KEY, {})[q.id];
+        const n = c ? c.due - R.today() : 1;
+        done.appendChild(el('p', 'muted small', 'השאלה תחזור אליך ' + (n <= 1 ? 'מחר' : 'בעוד ' + n + ' ימים') + ' בחזרה היומית.'));
+        return done;
+      }
+      const redo = function () { const old = node; node = slot(q); old.replaceWith(node); };
+      let node = card(q, quizShown[q.id], function () { quizShown[q.id] = true; redo(); }, function (knew) {
+        const st = store.get(RECALL_KEY, {});
+        R.grade(st, q.id, knew, R.today(), true);
+        store.set(RECALL_KEY, st);
+        quizGraded[q.id] = knew;
+        redo();
+      });
+      return node;
+    }
+    qs.forEach(function (q) { box.appendChild(slot(q)); });
+    wrap.appendChild(box);
+    // מי שהגיע לסוף הערך קרא אותו: השאלות נכנסות לחזרה היומית (מחר), גם אם לא ענה עליהן עכשיו
+    const enroll = function () {
+      const st = store.get(RECALL_KEY, {});
+      R.enroll(st, qs.filter(function (q) { return q.approved || DEV; }).map(function (q) { return q.id; }), R.today());
+      store.set(RECALL_KEY, st);
+    };
+    const seen = function () {
+      if (!box.isConnected) { window.removeEventListener('scroll', seen); return; }
+      if (box.getBoundingClientRect().top < window.innerHeight) { enroll(); window.removeEventListener('scroll', seen); }
+    };
+    window.addEventListener('scroll', seen, { passive: true });
+    setTimeout(seen, 0);
+  }
+
+  function drawReviewBox(wrap) {
+    const qs = allQuestions();
+    if (!qs.length) return;
+    const st = store.get(RECALL_KEY, {});
+    const ids = qs.map(function (q) { return q.id; });
+    const day = R.today();
+    const due = R.dueToday(st, ids, day);
+    const box = el('div', 'panel recall-home');
+    if (due.length) {
+      box.appendChild(el('h3', null, 'חזרה יומית'));
+      box.appendChild(el('span', 'big', String(due.length)));
+      box.appendChild(el('p', null, due.length === 1 ? 'שאלה אחת מחכה לך, מערכים שקראת.' : 'שאלות מחכות לך, מערכים שקראת.'));
+      box.appendChild(btn('btn small', 'להתחיל', function () {
+        const byId = {}; qs.forEach(function (q) { byId[q.id] = q; });
+        review = { queue: due.map(function (id) { return byId[id]; }), i: 0, shown: false, first: {}, again: {} };
+        draw(); window.scrollTo(0, 0);
+      }));
+    } else {
+      box.appendChild(el('h3', null, 'חזרה יומית'));
+      const n = R.nextIn(st, ids, day);
+      if (n === null) {
+        box.appendChild(el('p', 'muted small', 'בסוף חלק מהערכים יש שאלות קצרות. מה שתקרא יחזור אליך כאן לחזרה יומית, כדי שלא תשכח.'));
+      } else {
+        box.appendChild(el('p', 'muted small', 'אין חזרה היום. ' + (n <= 1 ? 'החזרה הבאה מחר.' : 'החזרה הבאה בעוד ' + n + ' ימים.')));
+      }
+    }
+    wrap.appendChild(box);
+  }
+
+  /* ---------- תרגול: מסך נפרד, מתי שרוצים (13.12, Maul: "תבנה להם ממשק") ----------
+   * בוחרים תיק (או הכול, או "מה שלא ידעתי"), ומקבלים סבב של עד 10 שאלות:
+   * קודם מה שלא ידעת, אחר כך שאלות שעוד לא ראית, ואז החלשות. הציון נשמר באותה התקדמות של החזרה היומית. */
+  const PRACTICE_N = 10;
+  function qFolder(q) { const p = wiki.byPath.get(q.path); return p ? (W.displayFolder(p.folder)[0] || 'עוד') : 'עוד'; }
+  function qLevel(st, q) { const c = st[q.id]; return !c || !c.n ? 'new' : c.b === 0 ? 'weak' : c.b >= 2 ? 'known' : 'mid'; }
+  function startPractice(pick, title) {
+    const st = store.get(RECALL_KEY, {});
+    const pool = allQuestions().filter(pick);
+    const rank = { weak: 0, new: 1, mid: 2, known: 3 };
+    pool.forEach(function (q) { q._r = rank[qLevel(st, q)] + Math.random() * 1.5; });
+    pool.sort(function (a, b) { return a._r - b._r; });
+    const queue = pool.slice(0, PRACTICE_N);
+    for (let i = queue.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = queue[i]; queue[i] = queue[j]; queue[j] = t; }
+    review = { queue: queue, i: 0, shown: false, first: {}, again: {}, practice: true, pick: pick, title: title };
+    draw(); window.scrollTo(0, 0);
+  }
+  function drawPractice(wrap) {
+    wrap.appendChild(wikiBar());
+    const qs = allQuestions(), st = store.get(RECALL_KEY, {});
+    const head = el('header', 'vm-fhead tint-amber');
+    head.append(el('span', 'vm-code', 'מטווח'), el('h2', null, 'תרגול'),
+      el('div', 'sub', 'שליפה מהראש היא מה שגורם לזכור. קודם עונים בראש, ורק אז מציגים את התשובה.'));
+    wrap.appendChild(head);
+    if (!qs.length) { wrap.appendChild(el('p', 'muted', 'עוד אין שאלות מאושרות.')); return; }
+    const count = function (list) {
+      const c = { new: 0, weak: 0, mid: 0, known: 0 };
+      list.forEach(function (q) { c[qLevel(st, q)]++; });
+      return c;
+    };
+    const all = count(qs);
+    const stats = el('div', 'vm-stats practice-stats');
+    [[all.known, 'שולט', 'ok'], [all.mid, 'בדרך', ''], [all.weak, 'לחזק', 'q'], [all.new, 'חדשות', '']].forEach(function (x) {
+      const s = el('div', 'vm-stat ' + x[2]);
+      s.append(el('b', null, String(x[0])), el('span', null, x[1]));
+      stats.appendChild(s);
+    });
+    wrap.appendChild(stats);
+    // פס צבעוני: כמה מכל רמה
+    const mbar = el('div', 'mastery');
+    ['known', 'mid', 'weak', 'new'].forEach(function (k) { const i = el('i', k); i.style.flex = all[k] || 0; mbar.appendChild(i); });
+    wrap.appendChild(mbar);
+
+    const row = el('div', 'vm-row');
+    const mix = btn('panel vm-action', null, function () { startPractice(function () { return true; }, 'הכול'); });
+    mix.append(el('h3', null, 'הכול מעורבב'), el('div', 'vm-action-title', '🎯 סבב של ' + Math.min(PRACTICE_N, qs.length)),
+      el('span', 'muted small', 'מכל התיקים, קודם מה שחלש'));
+    row.appendChild(mix);
+    if (all.weak) {
+      const w = btn('panel vm-action vm-weak', null, function () { startPractice(function (q) { return qLevel(store.get(RECALL_KEY, {}), q) === 'weak'; }, 'מה שלא ידעתי'); });
+      w.append(el('h3', null, 'מה שלא ידעתי'), el('div', 'vm-action-title', '↺ ' + all.weak + ' שאלות'), el('span', 'muted small', 'רק מה שפספסת בפעם האחרונה'));
+      row.appendChild(w);
+    }
+    wrap.appendChild(row);
+
+    wrap.appendChild(el('div', 'vm-label', 'לפי תיק'));
+    const groups = {};
+    qs.forEach(function (q) { const f = qFolder(q); (groups[f] = groups[f] || []).push(q); });
+    const grid = el('div', 'vm-folders');
+    Object.keys(groups).sort(byHe).forEach(function (name) {
+      const list = groups[name], c = count(list), tt = tintOf(name);
+      const tile = btn('vm-folder tint-' + tt.tint, null, function () { startPractice(function (q) { return qFolder(q) === name; }, name); });
+      const pages = {}; list.forEach(function (q) { pages[q.path] = 1; });
+      tile.append(el('span', 'vm-code', tt.code), el('span', 'vm-fname', name),
+        el('span', 'vm-fsub', Object.keys(pages).map(function (x) { return wiki.byPath.get(x).title; }).slice(0, 3).join(' · ')));
+      const pr = el('span', 'vm-fprog'); const pf = el('i');
+      pf.style.width = Math.round(100 * c.known / list.length) + '%';
+      pr.appendChild(pf);
+      tile.append(pr, el('span', 'vm-fcount', list.length + ' שאלות · שולט ב-' + c.known));
+      grid.appendChild(tile);
+    });
+    wrap.appendChild(grid);
+  }
+
+  function drawReview(wrap) {
+    const top = el('div', 'bar');
+    top.append(btn('', '› Vermilion', function () { review = null; draw(); window.scrollTo(0, 0); }),
+      el('span', 'muted small', review.practice ? 'תרגול · ' + review.title : 'חזרה יומית'));
+    wrap.appendChild(top);
+    const r = review;
+    if (r.i >= r.queue.length) {
+      const ids = Object.keys(r.first);
+      const knew = ids.filter(function (id) { return r.first[id]; }).length;
+      const box = el('div', 'panel recall');
+      box.appendChild(el('h3', null, r.practice ? 'סיימת סבב' : 'סיימת להיום'));
+      box.appendChild(el('div', 'vm-score', knew + ' / ' + ids.length));
+      box.appendChild(el('p', null, 'ידעת ' + knew + ' מתוך ' + ids.length + ' בפעם הראשונה. ' +
+        (r.practice ? 'מה שלא ידעת יחזור אליך מחר בחזרה היומית.' : 'מה שידעת יחזור בעוד כמה ימים, ומה שלא, מחר.')));
+      const row = el('div', 'recall-grade');
+      if (r.practice) {
+        row.append(btn('btn small', 'עוד סבב', function () { startPractice(r.pick, r.title); }),
+          btn('btn ghost small', 'חזרה לתרגול', function () { review = null; draw(); window.scrollTo(0, 0); }));
+      } else row.appendChild(btn('btn small', 'חזרה ל-Vermilion', function () { review = null; draw(); window.scrollTo(0, 0); }));
+      box.appendChild(row);
+      wrap.appendChild(box);
+      return;
+    }
+    const q = r.queue[r.i];
+    const p = wiki.byPath.get(q.path);
+    const dots = el('div', 'review-count');
+    r.queue.forEach(function (x, k) { dots.appendChild(el('i', k < r.i ? 'done' : k === r.i ? 'now' : null)); });
+    wrap.append(dots, el('p', 'muted small', (r.i + 1) + ' / ' + r.queue.length + (p ? ' · ' + p.title : '')));
+    const again = p ? btn('btn ghost small recall-reread', 'לקרוא שוב את "' + p.title + '"', function () { review = null; openWiki(p.path); }) : null;
+    wrap.appendChild(card(q, r.shown, function () { r.shown = true; draw(); }, function (knew) {
+      // רק הניסיון הראשון היום קובע מתי השאלה תחזור. מה שלא ידעת חוזר עוד פעם בסוף החזרה (פעם אחת).
+      if (!(q.id in r.first)) {
+        r.first[q.id] = knew;
+        const st = store.get(RECALL_KEY, {}), day = R.today(), c = st[q.id];
+        // בתרגול חופשי: "לא ידעתי" = חוזר מחר. "ידעתי" משנה את התזמון רק אם השאלה ממילא הגיעה לחזרה,
+        // או שזו הפעם הראשונה (אז היא נכנסת לחזרה היומית). תרגול מוקדם לא מקפיץ שאלה ל-75 יום.
+        if (!r.practice || !knew || !c || c.due <= day) R.grade(st, q.id, knew, day, r.practice && !c);
+        else c.n = (c.n || 0) + 1;
+        store.set(RECALL_KEY, st);
+      }
+      if (!knew && !r.again[q.id]) { r.again[q.id] = true; r.queue.push(q); }
+      r.i++; r.shown = false; draw(); window.scrollTo(0, 0);
+    }, r.shown ? again : null));
   }
 
   /* ---------- תיקים ---------- */

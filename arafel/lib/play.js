@@ -48,6 +48,11 @@
     comment: 'הם יותר מאיתנו שם. אתה בטוח? מבצע.',
     commentRisky: 'זה מסוכן. מבצע, אבל שתדע.',
     retreat: 'אנחנו לא מחזיקים מעמד, נסוגים למוצב!',
+    // האויב (11.12, זמני, Claude)
+    attacked: 'מתקיפים אותנו ב{P}! מחזיקים.', attackedP4: 'מתקיפים אותנו ב{P}! אנחנו לא כוח לוחם, נסוגים למוצב.',
+    repelled: 'הדפנו את ההתקפה על {P}. מחזיקים.', approach: 'רואים כוח אויב מתקרב אלינו, בערך {N}. כמה דקות והם פה.',
+    reinf: 'האויב מקבל תגבורת ב{P}. בערך {N} נוספים.', foeMortar: 'נופלות עלינו פצצות מרגמה!',
+    lost: '{P} חזר לידי האויב. תחזירו אותו.',
     friendly: 'אש עלינו! לעצור את המרגמות!',
     relayed: 'העברתי.',
     notOrder: '?',
@@ -110,6 +115,18 @@
     defense: { name: 'בולמת', full: 'מחלקה בולמת', hold: 1.15, retreat: 0.6, move: 1.15 },
     cover:   { name: 'מחפה', full: 'מחלקה מחפה', cov: 1.5, atk: 0.8 }
   };
+  // ===== האויב (11.12, Maul: צבא סדיר, מגיב; כשנשבר הוא נעלם; בהמשך AI בוחר מתוך האפשרויות שהקוד נותן). מספרים זמניים (Claude), לכיול =====
+  const FOE = {
+    defend: 1.3,      // כוח שלנו כשמתגוננים בעמדה (במקום ייעוד ההתקפה: hold של הייעוד)
+    dugIn: 0.6,       // נפגעים שלנו כשמתגוננים
+    reinf: { min: 0.4, share: 0.5, least: 3 },        // תגבורת: רק ממקום שנשאר בו 40%+, חצי מהכוח, לפחות 3
+    counter: { after: [20, 40], str: 20, walk: 30, breakAt: 0.4 },  // התקפת נגד: 20-40 דק' אחרי כיבוש, כוח מבחוץ שהולך 30 דק'
+    raid: { from: 90, to: 240, until: 360, str: 8, walk: 25, breakAt: 0.5, prey: 30 },  // פשיטה אחת: בין 07:30 ל-10:00, על כוח שהאויב ראה ושעומד לבד (עד 30 לוחמים במקום)
+    harass: 0.012,    // אש על מי שבמגע ולא תוקף: סיכוי לנפגע לכל לוחם אויב, כל 5 דק'
+    mortar: { ammo: 4, first: 20, every: 30, range: 4.5 }, // מרגמות האויב בכפר: 4 מטחים, אחד לחצי שעה לכל היותר, עד 4.5 ק"מ
+    seenFor: 30,      // כמה דקות האויב "זוכר" כוח שראה
+    spot: 8           // כמה דקות לפני שכוח מבחוץ מגיע אפשר לראות אותו
+  };
   const TAG_TIME = 60; // החלפת ייעוד = שעה של היערכות
   const tagF = function (u, k) { const t = u && u.tag && TAGS[u.tag]; return t && typeof t[k] === 'number' ? t[k] : 1; };
   // ציוד וטווחים (זמני, Claude, 4.12). ק"מ = משבצת במפה (100 יחידות)
@@ -149,6 +166,9 @@
     // האויב (זמני): בכפר 24, בואדי 8
     g.enemy = { shazif: { str: 24, max: 24 }, agas: { str: 8, max: 8 } };
     g.captured = {}; g.capturedAt = {};  // מתי נכבש (6.12: שטח שבידינו על המפה)
+    // מפקד האויב (11.12): זרע משלו, כדי שההחלטות שלו לא יזיזו את ההגרלות של הכוחות שלנו
+    g.fr = rng((g.seed * 7919 + 13) >>> 0);
+    g.foe = { groups: [], seen: {}, done: {}, raidAt: FOE.raid.from + Math.floor(g.fr() * (FOE.raid.to - FOE.raid.from)), counterAt: null, mortar: { at: 'shazif', ammo: FOE.mortar.ammo, next: FOE.mortar.first }, lostUnseen: {}, seq: 0, home: Object.keys(g.enemy) };  // home = המקומות שהיו שלו בהתחלה (רק עליהם התקפת נגד)
     g.skip = new Set(Object.keys(g.R).filter(function (k) { return g.R[k].r === 'bad'; }));
     g.skipFacts = new Set(Object.keys(g.R).filter(function (k) { return g.R[k].r === 'bad' && k.indexOf('fact|') === 0; }).map(function (k) { return k.slice(5); }));
     g.onMsg = o.onMsg || function () {};
@@ -287,12 +307,13 @@
       if (a.action === 'hold' && prev && (prev.action === 'move' || prev.action === 'withdraw') && prev.place === a.place && prev.units.join() === a.units.join()) { prev.then = 'hold'; return false; }
       return true;
     });
+    let relayed = false;  // "העברתי." פעם אחת להודעה, לא פעם לכל מחלקה (13.12)
     acts.forEach(function (a) {
       if (a.request) return g.request(a, chat);
       // פקודה שה-AI הבין (לא הקוד) ומזיזה כוח: הדמות מוודאת קודם, ורק "כן" מבצע (4.12). כמה פעולות לאותה דמות = שאלה אחת
       if (u.source === 'ai' && FORCE.indexOf(a.action) !== -1) { const same = acts.filter(function (b) { return FORCE.indexOf(b.action) !== -1 && b.units[0] === a.units[0]; }); if (same[0] === a) g.confirmAI(same, chat); return; }
       a.units.forEach(function (uid) {
-        if (chat !== 'group' && chat !== uid && chat === 'deputy') g.say('deputy', TXT.relayed, { chat: 'deputy', kind: 'relay' });
+        if (chat !== 'group' && chat !== uid && chat === 'deputy' && !relayed) { relayed = true; g.say('deputy', TXT.relayed, { chat: 'deputy', kind: 'relay' }); }
         g.order(uid, a, g.chatOf(uid, chat));
       });
     });
@@ -516,7 +537,7 @@
         }
         if (a.avoid && !path(u.at, a.place, a.avoid)) return g.say(uid, g.fillP(TXT.noRoute, a.place).replace('{A}', g.place(a.avoid)), { chat: chat, reply: true, noClose: true });
         u.order = { action: a.action, place: a.place, when: a.when, then: a.then, thenPlace: a.thenPlace, via: a.via || null, avoid: a.avoid || null }; g.keepLeg(u, a.via || a.place, a.avoid); u.fighting = null; u.contact = null;
-        if (u.at === a.place && !u.leg && a.action !== 'attack') return g.say(uid, g.fillP('אנחנו כבר ב{P}.', a.place), { chat: chat, reply: true });
+        if (u.at === a.place && !u.leg && !u.halt && a.action !== 'attack') return g.say(uid, g.fillP('אנחנו כבר ב{P}.', a.place), { chat: chat, reply: true });
         M.event('clearOrder');
         g.kaneOnOrder(uid, a);
         // הדרך עוברת במקום עם אויב (לא היעד): המפקד מזהיר ומבצע (4.12)
@@ -585,6 +606,7 @@
   // ===== שאלות ידע (4.12): רק ממה שהקוד יודע =====
   P.pos = function (u) {
     const P = MAP.places;
+    if (!u.leg && u.halt && P[u.at] && P[u.halt.to]) { const f = 1 - u.halt.left / (u.halt.total || 1); return [P[u.at][0] + (P[u.halt.to][0] - P[u.at][0]) * f, P[u.at][1] + (P[u.halt.to][1] - P[u.at][1]) * f]; }  // עצרו באמצע קטע (13.12)
     if (u.leg && P[u.leg.from] && P[u.leg.to]) { const f = Math.min(1, Math.max(0, 1 - u.leg.left / (u.leg.total || 1))); return [P[u.leg.from][0] + (P[u.leg.to][0] - P[u.leg.from][0]) * f, P[u.leg.from][1] + (P[u.leg.to][1] - P[u.leg.from][1]) * f]; }
     return P[u.at];
   };
@@ -707,24 +729,32 @@
         const dest = o.via && !o.viaDone ? o.via : o.place;
         const p = path(u.at, dest, o.avoid) || [];
         if (!p.length && u.at !== dest) { g.say(uid, g.fillP(TXT.noRoute, o.place).replace('{A}', g.place(o.avoid)), { chat: 'group', kind: 'stuck' }); u.order = null; return; }
-        if (!p.length && dest !== o.place) return;
-        if (!p.length) { // הגיע
+        // עצרו באמצע קטע לפני אויב (u.halt): ממשיכים משם, לא מ-u.at. קודם הכוח "קפץ" חזרה למקום הקודם והתחיל את כל הקטע מחדש (חבר של Maul שיחק, 13.12: אומגה עצר ליד כפר נטע, "תסתערו", ונראה פתאום בואדי סלע)
+        if (u.halt) {
+          const h = u.halt; u.halt = null;
+          if (p.length && p[0] === h.to) u.leg = { from: u.at, to: h.to, left: h.left, total: h.total };  // קדימה: רק מה שנשאר
+          else u.leg = { from: h.to, to: u.at, left: Math.max(1, h.total - h.left), total: h.total };  // לכל כיוון אחר: קודם חוזרים על אותה דרך
+        }
+        if (!u.leg && !p.length && dest !== o.place) return;
+        if (!u.leg && !p.length) { // הגיע
           if (u.order.action === 'attack' && g.enemy[u.at] && g.enemy[u.at].str > 0 && !g.captured[u.at]) { u.fighting = u.at; u.entered = { t: g.t, pace: u.pace }; u.pace = null; return; }
           return g.arrive(u);
         }
-        u.leg = { from: u.at, to: p[0], left: Math.max(1, Math.round(GRAPH[u.at][p[0]] * (u.pace === 'faster' ? 0.7 : u.pace === 'slower' ? 1.4 : 1) * tagF(u, 'move') * (u.water <= 0 ? 1.2 : 1))) };  // בלי מים = לאט יותר (6.12)
-        u.leg.total = u.leg.left;  // למפה: כמה מהדרך עברו
+        if (!u.leg) u.leg = { from: u.at, to: p[0], left: Math.max(1, Math.round(GRAPH[u.at][p[0]] * (u.pace === 'faster' ? 0.7 : u.pace === 'slower' ? 1.4 : 1) * tagF(u, 'move') * (u.water <= 0 ? 1.2 : 1))) };  // בלי מים = לאט יותר (6.12)
+        if (u.leg.total == null) u.leg.total = u.leg.left;  // למפה: כמה מהדרך עברו
       }
       u.leg.left--;
       if (u.pace === 'faster') g.meters[uid].m.fatigue = Math.min(100, g.meters[uid].m.fatigue + 0.1); // מהר = עוד עייפות (6 בשעה)
       if (u.leg.left > 0) return;
-      const to = u.leg.to; u.leg = null;
+      const to = u.leg.to, L = u.leg; u.leg = null;
       const e = g.enemy[to];
       if (e && e.str > 0 && !g.captured[to]) {
         if (u.order.action === 'attack' && u.order.place === to) { u.at = to; u.fighting = to; u.entered = { t: g.t, pace: u.pace }; u.pace = null; g.meters[uid].event('contact');
           g.report(uid, { contact: true, enemyAt: to, enemyCount: Math.round(e.str) }, { chat: 'group' }); return; }
         // נתקלו באויב בדרך: עוצרים לפני, מדווחים, מחכים לפקודה
         u.contact = to; u.order = null; g.meters[uid].event('contact');
+        // עומדים בערך 80% מהדרך, לא במקום שיצאו ממנו. קטע שחוזר אל u.at (keepLeg / חזרה מעצירה) = עומדים ליד u.at, בצד של L.from
+        u.halt = to !== u.at ? { to: to, left: Math.max(1, Math.round(L.total * 0.2)), total: L.total } : { to: L.from, left: Math.max(1, Math.round(L.total * 0.8)), total: L.total };
         g.note('contact', g.name(uid) + ' נתקל באויב ב' + g.place(to) + ' ועצר ב' + g.place(u.at));
         g.report(uid, { contact: true, enemyAt: to, enemyCount: Math.round(e.str) }, { chat: 'group' }); // בלי "לפני 1 דקות" (4.12)
         g.say(uid, 'עצרנו לפני ' + g.place(to) + '. מחכים לפקודה.', { chat: 'group', kind: 'wait', noClose: true, delay: 0 });  // נתקלו בדרך ולא תוקפים: שיהיה ברור שמחכים (5.12)
@@ -751,6 +781,7 @@
     g.convoyStep();
     if (g.trips.length) g.trips = g.trips.filter(function (x) { return x.t1 > g.t; });
     g.kaneStep();
+    g.foeStep();
     // קרב: כל 5 דקות
     if (g.t % 5 === 0) g.combat();
     // מדים: כל שעה
@@ -868,7 +899,8 @@
       if (!att.length || e.str <= 0) return;
       // תחמושת: כל 5 דק' קרב = 3% (זמני). בלי תחמושת = לא פוגעים באויב
       att.forEach(function (u) { u.ammo = Math.max(0, u.ammo - 3); if (u.ammo <= 0 && !u.dry) { u.dry = true; g.say(u.id, 'נגמרה לנו התחמושת!', { chat: 'group', kind: 'ammo', noClose: true, delay: 0 }); } });
-      const ours = att.reduce(function (s, u) { return s + (u.ammo > 0 ? Math.max(0, u.str - (u.aidOrder ? 2 : 0)) * tagF(u, 'atk') * (u.ammo < 30 ? 0.6 : 1) * (u.water <= 0 ? 0.8 : 1) : 0); }, 0);  // תחמושת נמוכה = חוסכים באש; בלי מים = חלשים (6.12)  // חובש מטפל תחת אש = 2 לוחמים פחות (6.12)  // ייעוד: מסתערת חזקה יותר, סיור ומחפה חלשות יותר
+      const def = !!e.assault;  // האויב תוקף אותנו (11.12): מתגוננים, עם יתרון של מי שבעמדה
+      const ours = att.reduce(function (s, u) { return s + (u.ammo > 0 ? Math.max(0, u.str - (u.aidOrder ? 2 : 0)) * (def ? tagF(u, 'hold') * FOE.defend : tagF(u, 'atk')) * (u.ammo < 30 ? 0.6 : 1) * (u.water <= 0 ? 0.8 : 1) : 0); }, 0);  // תחמושת נמוכה = חוסכים באש; בלי מים = חלשים (6.12)  // חובש מטפל תחת אש = 2 לוחמים פחות (6.12)  // ייעוד: מסתערת חזקה יותר, סיור ומחפה חלשות יותר
       att.forEach(function (u) { if (u.tag === 'assault') g.meters[u.id].m.fatigue = Math.min(100, g.meters[u.id].m.fatigue + TAGS.assault.fatigue); });  // מסתערת מתעייפת מהר יותר
       // חיפוי: מחלקה בעמדה סמוכה עם פקודת חיפוי על המקום (זמני: +3% מהכוח שלה לפגיעה באויב, נפגעים שלנו ×0.6)
       const cov = INF.map(function (id) { return g.units[id]; }).filter(function (c) { return c.order && c.order.action === 'cover' && c.order.place === pl && !c.leg; });
@@ -876,7 +908,7 @@
       // קצב בכניסה לקרב (10 דק' ראשונות): מהר ×1.3 נפגעים, בזהירות ×0.5 (זמני)
       const paceM = att.reduce(function (m, u) { return u.entered && g.t - u.entered.t <= 10 ? (u.entered.pace === 'faster' ? Math.max(m, 1.3) : u.entered.pace === 'slower' ? Math.min(m, 0.5) : m) : m; }, 1);
       const eLoss = ours * 0.05 * (0.5 + g.r()) + covStr * 0.03 * (0.5 + g.r());
-      const oLoss = e.str * 0.04 * (0.5 + g.r()) * (cov.length ? 0.6 : 1) * paceM;
+      const oLoss = e.str * 0.04 * (0.5 + g.r()) * (cov.length ? 0.6 : 1) * paceM * (def ? FOE.dugIn : 1);
       if (cov.length) g.note('combat', 'חיפוי על ' + g.place(pl) + ': ' + cov.map(function (c) { return g.name(c.id); }).join(', '));
       e.str = Math.max(0, e.str - eLoss);
       let n = Math.floor(oLoss + g.r());
@@ -894,6 +926,16 @@
           if (go) { u.fighting = null; u.order = { action: 'withdraw', place: 'bayit' }; u.leg = null; g.meters[u.id].event('failure'); g.say(u.id, TXT.retreat, { chat: 'group', kind: 'retreat', delay: 0 }); }
         }
       });
+      // האויב תוקף ונשבר (11.12): ההתקפה נהדפה, הכוח שלו נעלם (Maul: כמו היום)
+      if (def && e.str <= e.max * (e.breakAt || 0.25)) {
+        e.str = 0; e.assault = false; if (g.capturedAt[pl] != null) g.captured[pl] = true;  // מקום שלא היה של האויב לא נהיה "נכבש"
+        INF.concat(['p4']).forEach(function (id) { if (g.units[id].contact === pl) g.units[id].contact = null; });
+        g.note('foe', 'ההתקפה על ' + g.place(pl) + ' נהדפה');
+        att.forEach(function (u) { u.fighting = null; u.order = { action: 'hold', place: pl }; g.meters[u.id].event('success'); });
+        g.say(att[0].id, g.fillP(TXT.repelled, pl), { chat: 'group', kind: 'repelled' });
+        if (pl === 'shazif' && !g.done) { g.done = true; g.say('bn', TXT.bnWin, { chat: 'group', kind: 'win', delay: 3 }); }
+        return;
+      }
       // האויב נשבר
       if (e.str <= e.max * 0.25) {
         g.captured[pl] = true; e.str = 0; (g.capturedAt = g.capturedAt || {})[pl] = g.t;
@@ -1194,6 +1236,168 @@
     }
   };
 
+  // ===== מפקד האויב (11.12) =====
+  // מכונת מצבים: מחזיק (יורה על מי שבמגע, מרגמות על מי שהוא רואה) → מתגבר (כשתוקפים מקום) → התקפת נגד (אחרי כיבוש) → פשיטה (פעם אחת).
+  // הוא יודע רק מה שהוא ראה (foe.seen), לא את האמת של המנוע. כל החלטה = רשימת אפשרויות מהקוד, ו-foeDecide בוחר.
+  // בהמשך (מפרט 8.1): g.foeAI(kind, opts, card) יבחר מתוכן. אז צריך לשמור את הבחירות ב-save.js, כי השחזור הוא לפי הזרע.
+  P.foeLive = function (p) { const e = this.enemy[p]; return !!(e && e.str > 0 && !this.captured[p]); };
+  P.foeCard = function () {
+    const g = this, own = {};
+    Object.keys(g.enemy).forEach(function (p) { if (g.foeLive(p)) own[p] = Math.round(g.enemy[p].str); });
+    return { t: g.t, own: own, seen: JSON.parse(JSON.stringify(g.foe.seen)), groups: g.foe.groups.length };
+  };
+  P.foeDecide = function (kind, opts) {
+    const g = this;
+    if (!opts.length) return null;
+    let pick = opts[0];  // הקוד ממיין: הראשונה = הבחירה שלו
+    if (g.foeAI) { const id = g.foeAI(kind, opts.map(function (o) { return o.id; }), g.foeCard()); const o = opts.find(function (x) { return x.id === id; }); if (o) pick = o; }
+    g.note('foe', 'האויב (' + kind + '): ' + pick.id + ' מתוך ' + opts.map(function (o) { return o.id; }).join(', '));
+    return pick.id === 'none' ? null : pick;
+  };
+  // מה האויב רואה: כוח שלנו במקום שלו, בקרב איתו, או במקום סמוך לו
+  P.foeLook = function () {
+    const g = this, live = Object.keys(g.enemy).filter(function (p) { return g.foeLive(p) || (g.enemy[p] && g.enemy[p].assault); });
+    INF.concat(['p4']).forEach(function (id) {
+      const u = g.units[id]; if (u.str <= 0) return;
+      const n = u.leg ? g.nearNode(u) : u.at;
+      if (u.fighting || u.contact || live.some(function (p) { return p === n || (GRAPH[p] && GRAPH[p][n] != null); })) g.foe.seen[id] = { t: g.t, at: n, still: !u.leg };
+    });
+    Object.keys(g.foe.seen).forEach(function (id) { if (g.t - g.foe.seen[id].t > FOE.seenFor * 3) delete g.foe.seen[id]; });
+  };
+  // כוח אויב יוצא: ממקום (תגבורת) או מבחוץ (התקפת נגד / פשיטה). xy = מאיפה, לציור בלבד
+  P.foeSend = function (kind, to, str, walk, from, breakAt) {
+    const g = this, b = MAP.places.bayit, q = MAP.places[to];
+    let xy;
+    if (from) xy = MAP.places[from].slice();
+    else { const dx = q[0] - b[0], dy = q[1] - b[1], l = Math.hypot(dx, dy) || 1; xy = [q[0] + dx / l * 350, q[1] + dy / l * 350]; }  // 3.5 ק"מ מאחורי היעד, בכיוון מאיתנו והלאה
+    const grp = { id: 'f' + (++g.foe.seq), kind: kind, to: to, from: from || null, xy: xy, str: str, t0: g.t, t1: g.t + walk, breakAt: breakAt || 0.25 };
+    g.foe.groups.push(grp);
+    g.note('foe', kind + ': ' + str + ' לוחמים ל' + g.place(to) + ' (מגיעים ' + g.clock(grp.t1) + ')');
+    return grp;
+  };
+  P.foeArrive = function (grp) {
+    const g = this, pl = grp.to, e = g.enemy[pl];
+    if (g.foeLive(pl) && !e.assault) {  // תגבורת למקום שעוד בידיהם
+      e.str += grp.str; e.max += grp.str;
+      g.note('foe', 'תגבורת נכנסה ל' + g.place(pl) + ': +' + grp.str);
+      INF.forEach(function (id) { const u = g.units[id]; if (u.fighting === pl || u.contact === pl) g.say(id, g.fillP(TXT.reinf, pl).replace('{N}', String(Math.max(2, Math.round(grp.str / 2) * 2))), { chat: 'group', kind: 'contact', noClose: true }); });
+      return;
+    }
+    if (e && e.assault) { e.str += grp.str; e.max += grp.str; return; }  // מצטרף להתקפה שכבר רצה
+    // תגבורת שהיעד שלה נפל בדרך: חוזרת למקום שממנו יצאה (אם עוד בידיהם), אחרת מתפזרת
+    if (grp.kind === 'reinforce') {
+      if (grp.from && g.foeLive(grp.from)) g.enemy[grp.from].str += grp.str;
+      g.note('foe', 'התגבורת ל' + g.place(pl) + ' חזרה (המקום נפל)');
+      return;
+    }
+    // התקפה על מקום שאינו בידיהם
+    const def = INF.filter(function (id) { const u = g.units[id]; return u.at === pl && !u.leg && u.str > 0; });
+    g.enemy[pl] = { str: grp.str, max: grp.str, assault: def.length > 0, breakAt: grp.breakAt, kind: grp.kind };
+    g.captured[pl] = false;
+    const p4 = g.units.p4;
+    if (p4.at === pl && !p4.leg && !def.length) { g.casualty(p4, 1); p4.fireAt = null; p4.order = { action: 'withdraw', place: 'bayit' }; g.say('p4', g.fillP(TXT.attackedP4, pl), { chat: 'group', kind: 'attack', delay: 0 }); g.tellSevere(p4); }
+    if (!def.length) {  // אף אחד שלנו לא שם: תופסים בשקט. במפה נשאר "בידינו" עד שמישהו רואה (ערפל)
+      if (g.capturedAt[pl] != null) g.foe.lostUnseen[pl] = true;
+      if (pl === 'shazif') g.done = false;
+      g.note('foe', g.place(pl) + ' נתפס על ידי האויב (אף אחד שלנו לא שם)');
+      return;
+    }
+    g.note('foe', 'האויב תוקף את ' + g.place(pl) + ': ' + grp.str + ' מול ' + def.map(function (id) { return g.name(id); }).join(', '));
+    def.forEach(function (id, i) {
+      const u = g.units[id];
+      u.fighting = pl; u.contact = null; u.halt = null; u.entered = { t: g.t, pace: null }; u.pace = null; g.meters[id].event('contact');
+      if (!i) g.say(id, g.fillP(TXT.attacked, pl), { chat: 'group', kind: 'attack', delay: 0 });
+      g.report(id, { contact: true, enemyAt: pl, enemyCount: grp.str }, { chat: 'group' });
+    });
+  };
+  P.foeStep = function () {
+    const g = this, F = g.foe;
+    g.foeLook();
+    // כוחות בדרך: מגיעים, ומי שעומד ביעד אולי רואה אותם לפני
+    F.groups = F.groups.filter(function (grp) {
+      if (!grp.from && !grp.spotted && g.t >= grp.t1 - FOE.spot) {
+        grp.spotted = true;
+        const w = INF.filter(function (id) { const u = g.units[id]; return u.at === grp.to && !u.leg && u.str > 0; });
+        if (w.length) {
+          const u = g.units[w[0]], p = u.tag === 'recon' ? 0.85 : u.order && u.order.action === 'observe' ? 0.9 : 0.5, see = g.fr() < p;
+          g.note('roll', g.name(u.id) + ' רואה את הכוח שמתקרב? ' + Math.round(p * 100) + '% → ' + (see ? 'כן' : 'לא'));
+          if (see) { grp.seenBy = u.id; g.say(u.id, TXT.approach.replace('{N}', String(Math.max(2, Math.round(grp.str / 2) * 2))), { chat: 'group', kind: 'attack', noClose: true }); }
+        }
+      }
+      if (g.t < grp.t1) return true;
+      g.foeArrive(grp); return false;
+    });
+    // התקפה שאיבדה את כל המגינים: המקום בידי האויב
+    Object.keys(g.enemy).forEach(function (pl) {
+      const e = g.enemy[pl];
+      if (!e.assault || e.str <= 0 || INF.some(function (id) { return g.units[id].fighting === pl; })) return;
+      e.assault = false;
+      g.note('foe', g.place(pl) + ' חזר לאויב');
+      if (pl === 'shazif' && g.done) { g.done = false; g.say('bn', g.fillP(TXT.lost, pl), { chat: 'group', kind: 'lost', delay: 5 }); }
+    });
+    // מי שבמגע איתנו ראה ש"נתפס בשקט"
+    Object.keys(F.lostUnseen).forEach(function (pl) { if (INF.some(function (id) { const u = g.units[id]; return u.contact === pl || u.fighting === pl; })) delete F.lostUnseen[pl]; });
+    if (g.t % 5) return;
+    // אש על מי שעומד מולם במגע ולא תוקף
+    Object.keys(g.enemy).forEach(function (pl) {
+      if (!g.foeLive(pl) || g.enemy[pl].assault) return;
+      INF.forEach(function (id) {
+        const u = g.units[id];
+        if (u.contact !== pl || u.fighting || u.leg || u.str <= 0) return;
+        if (g.fr() < Math.min(0.5, g.enemy[pl].str * FOE.harass)) { g.casualty(u, 1); g.note('foe', 'אש אויב על ' + g.name(id)); g.report(id, { contact: true, enemyAt: pl, wounded: u.wounded }, { chat: 'group' }); g.tellSevere(u); }
+      });
+    });
+    // מרגמות האויב
+    const Mo = F.mortar;
+    if (Mo.ammo > 0 && g.t >= Mo.next && g.foeLive(Mo.at)) {
+      const opts = Object.keys(F.seen).filter(function (id) { const s = F.seen[id], u = g.units[id]; return g.t - s.t <= FOE.seenFor && s.still && !u.leg && u.str > 0 && u.fighting !== Mo.at && s.at !== Mo.at && g.dist(u, Mo.at) <= FOE.mortar.range; })
+        .sort(function (a, b) { return g.dist(g.units[a], Mo.at) - g.dist(g.units[b], Mo.at); }).map(function (id) { return { id: id }; });
+      const c = opts.length ? g.foeDecide('mortar', opts.concat([{ id: 'none' }])) : null;
+      if (c) {
+        Mo.ammo--; Mo.next = g.t + FOE.mortar.every;
+        const u = g.units[c.id], x = g.fr(), n = x < 0.15 ? 2 : x < 0.55 ? 1 : 0;
+        g.note('foe', 'מרגמות אויב על ' + g.name(u.id) + ': ' + n + ' נפגעים');
+        g.say(u.id, TXT.foeMortar, { chat: 'group', kind: 'casualty', delay: 0, noClose: true });
+        if (n) { g.casualty(u, n); g.report(u.id, { contact: true, enemyAt: Mo.at, wounded: u.wounded }, { chat: 'group' }); g.tellSevere(u); }
+      }
+    }
+    // תגבורת למקום שתוקפים
+    Object.keys(g.enemy).forEach(function (pl) {
+      if (!g.foeLive(pl) || g.enemy[pl].assault || F.done['rf|' + pl] || !INF.some(function (id) { return g.units[id].fighting === pl; })) return;
+      F.done['rf|' + pl] = true;
+      const opts = Object.keys(g.enemy).filter(function (s) { const e = g.enemy[s]; return s !== pl && g.foeLive(s) && !e.assault && e.str >= e.max * FOE.reinf.min && Math.round(e.str * FOE.reinf.share) >= FOE.reinf.least && path(s, pl); })
+        .sort(function (a, b) { return g.enemy[b].str - g.enemy[a].str; }).map(function (s) { return { id: s }; });
+      const c = opts.length ? g.foeDecide('reinforce', opts.concat([{ id: 'none' }])) : null;
+      if (!c) return;
+      const src = g.enemy[c.id], n = Math.round(src.str * FOE.reinf.share), p = path(c.id, pl);
+      let m = 0, at = c.id; p.forEach(function (x) { m += GRAPH[at][x]; at = x; });
+      src.str -= n;
+      g.foeSend('reinforce', pl, n, m, c.id);
+    });
+    // התקפת נגד: פעם אחת, אחרי הכיבוש הראשון
+    const caps = Object.keys(g.capturedAt).filter(function (p) { return g.captured[p] && F.home.indexOf(p) !== -1; });
+    if (!F.done.counter && F.counterAt == null && caps.length) F.counterAt = g.t + FOE.counter.after[0] + Math.floor(g.fr() * (FOE.counter.after[1] - FOE.counter.after[0]));
+    if (!F.done.counter && F.counterAt != null && g.t >= F.counterAt) {
+      F.done.counter = true;
+      const opts = caps.sort(function (a, b) { return (b === 'shazif') - (a === 'shazif'); }).map(function (p) { return { id: p }; });
+      const c = g.foeDecide('counter', opts.concat([{ id: 'none' }]));
+      if (c) g.foeSend('counter', c.id, FOE.counter.str, FOE.counter.walk, null, FOE.counter.breakAt);
+    }
+    // פשיטה: פעם אחת, על כוח שעומד במקום שהאויב ראה (לא במוצב, לא בקרב)
+    if (!F.done.raid && g.t >= F.raidAt) {
+      const busy = function (p) { return F.groups.some(function (x) { return x.to === p; }); };
+      const here = function (p) { return INF.reduce(function (s, id) { const v = g.units[id]; return s + (v.at === p && !v.leg ? v.str : 0); }, 0); };
+      const opts = Object.keys(F.seen).filter(function (id) { const s = F.seen[id], u = g.units[id]; return INF.indexOf(id) !== -1 && g.t - s.t <= FOE.seenFor * 3 && !u.leg && !u.fighting && u.str > 0 && u.at !== 'bayit' && !g.foeLive(u.at) && !busy(u.at) && here(u.at) <= FOE.raid.prey; })
+        .sort(function (a, b) { return g.units[a].str - g.units[b].str; }).map(function (id) { return { id: id, place: g.units[id].at }; });
+      if (!opts.length) { F.raidAt += 30; if (F.raidAt > FOE.raid.until) F.done.raid = true; }
+      else {
+        F.done.raid = true;
+        const c = g.foeDecide('raid', opts.concat([{ id: 'none' }]));
+        if (c) g.foeSend('raid', c.place, FOE.raid.str, FOE.raid.walk, null, FOE.raid.breakAt);
+      }
+    }
+  };
+
   P.begin = function () {
     const g = this;
     g.say('bn', TXT.mission, { chat: 'group', kind: 'mission', delay: 0 });
@@ -1208,5 +1412,5 @@
     grid: function (x, y) { return String(10 + Math.floor(x / 100)) + String(30 + Math.floor(y / 100)); }
   };
 
-  root.MevinPlay = { MAP: MAP, Game: Game, TXT: TXT, path: path, GRAPH: GRAPH, CHARS: CHARS, INF: INF, TAGS: TAGS };
+  root.MevinPlay = { MAP: MAP, Game: Game, TXT: TXT, path: path, GRAPH: GRAPH, CHARS: CHARS, INF: INF, TAGS: TAGS, FOE: FOE };
 })(typeof window !== 'undefined' ? window : globalThis);

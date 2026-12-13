@@ -85,8 +85,8 @@
   }
   function unitXY(u) {
     if (u.leg) { const r = routeOf(u.leg.from, u.leg.to); if (r) return along(r, legF(u)); }
-    // נתקלו באויב בדרך: עצרו לפני המקום, לא חזרו לנקודת היציאה (המנוע משאיר אותם ב-at)
-    if (u.contact && !u.fighting && u.contact !== u.at) { const r = routeOf(u.at, u.contact); if (r) return along(r, .8); }
+    // נתקלו באויב בדרך: עצרו לפני המקום (u.halt במנוע, 13.12: גם כשהמגע נגמר, עד שזזים משם)
+    if (u.halt && !u.fighting) { const r = routeOf(u.at, u.halt.to); if (r) return along(r, 1 - u.halt.left / (u.halt.total || 1)); }
     return ctrNc(M.places[u.at]);
   }
   // המסלול שנשאר (לקו מקווקו לפני יחידה בתנועה)
@@ -94,7 +94,12 @@
     const o = u.order; if (!o || ['move', 'attack', 'withdraw'].indexOf(o.action) === -1 || u.fighting) return null;
     const out = [], P = window.MevinPlay.path;
     let from = u.at;
-    if (u.leg) { const r = routeOf(u.leg.from, u.leg.to), f = legF(u); if (r) { out.push(along(r, f)); r.pts.forEach(function (p, i) { if (r.cum[i] > f) out.push(p); }); } from = u.leg.to; }
+    let L = u.leg;
+    if (!L && u.halt) { // עצרו באמצע קטע: ממשיכים קדימה, או חוזרים על אותה דרך (כמו במנוע)
+      const d0 = o.via && !o.viaDone ? o.via : o.place, p0 = P(u.at, d0, o.avoid) || [], h = u.halt;
+      L = p0[0] === h.to ? { from: u.at, to: h.to, left: h.left, total: h.total } : { from: h.to, to: u.at, left: h.total - h.left, total: h.total };
+    }
+    if (L) { const r = routeOf(L.from, L.to), f = L === u.leg ? legF(u) : 1 - L.left / (L.total || 1); if (r) { out.push(along(r, f)); r.pts.forEach(function (p, i) { if (r.cum[i] > f) out.push(p); }); } from = L.to; }
     const stops = (o.via && !o.viaDone ? [o.via] : []).concat([o.place]);
     stops.forEach(function (dest) {
       const nodes = [from].concat(P(from, dest, o.avoid) || []);
@@ -110,6 +115,7 @@
     if (u.fighting) return { st: 'contact', text: 'בקרב ב' + G.place(u.fighting) };
     if (u.contact) return { st: 'contact', text: 'במגע מול ' + G.place(u.contact) };
     if (u.leg) return { st: 'move', text: 'בדרך ל' + G.place(u.order && u.order.place ? u.order.place : u.leg.to) };
+    if (u.halt) return { st: 'ok', text: 'בין ' + G.place(u.at) + ' ל' + G.place(u.halt.to) };
     if (u.ammo != null && u.ammo < 35) return { st: 'ammo', text: 'ב' + G.place(u.at) + ' · תחמושת נמוכה' };
     return { st: 'ok', text: 'ב' + G.place(u.at) };
   }
@@ -364,6 +370,17 @@
       el('circle', { r: 26, fill: 'none', stroke: '#ff7a68', 'stroke-width': 1.5, 'stroke-dasharray': '4 3' }, g);
       txt(g, 0, 42, 'אמת: ' + Math.round(e.str) + ' לוחמים', { fill: '#ff7a68', 'font-weight': 700 });
     });
+    // כוחות אויב בדרך (11.12): תגבורת, התקפת נגד, פשיטה. במצב "מאחורי הקלעים" רואים הכל;
+    // בלי זה רק כוח שמישהו שלנו ראה מתקרב, כסימון לא מאומת. המיקום מחושב מהזמנים שהמנוע שומר (רק ציור)
+    const FK = U / (M.cellMeters / 10), FNAME = { reinforce: 'תגבורת', counter: 'התקפת נגד', raid: 'פשיטה' };
+    ((G.foe && G.foe.groups) || []).forEach(function (grp) {
+      if (!S.truth && !grp.seenBy) return;
+      const b = ctrNc(M.places[grp.to]), a = [grp.xy[0] * FK, grp.xy[1] * FK];
+      const f = Math.max(0, Math.min(1, ((G.t + (S.speed && running() ? Math.min(.999, acc) : 0)) - grp.t0) / Math.max(1, grp.t1 - grp.t0)));
+      const g = at(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f);
+      el('path', { d: 'M0 -10L10 0L0 10L-10 0Z', fill: '#ff7a68', 'fill-opacity': S.truth ? .35 : .14, stroke: '#ff7a68', 'stroke-width': 1.5, 'stroke-dasharray': S.truth ? '' : '3 2' }, g);
+      txt(g, 0, 22, S.truth ? 'אמת: ' + FNAME[grp.kind] + ' · ' + grp.str : 'כוח מתקרב · לא מאומת', { fill: '#ff9b8c', 'font-weight': 700 });
+    });
     // סימוני אויב
     MARKS.forEach(function (m) {
       const p = ctrNc(m.nc), age = now - m.t, g = at(p[0] + 14 / k * 0, p[1]);
@@ -443,12 +460,12 @@
   }
   // שטח שבידינו (Maul, 6.12: "לסמן שטח שנכבש"): מקום שנכבש = ירוק, עם השעה ומי מחזיק בו. מקום שכוח שלנו עומד בו בלי אויב = כחול, "מוחזק".
   // רק ציור ממצב המנוע (captured, capturedAt, מיקום הכוחות)
-  function holdersAt(pl) { return INF_IDS.filter(function (id) { const u = G.units[id]; return u.at === pl && !u.leg && !u.fighting && !u.contact && u.str > 0; }); }
+  function holdersAt(pl) { return INF_IDS.filter(function (id) { const u = G.units[id]; return u.at === pl && !u.leg && !u.halt && !u.fighting && !u.contact && u.str > 0; }); }
   function drawHeld(at, txt) {
     const cap = G.captured || {}, when = G.capturedAt || {};
     Object.keys(M.places).forEach(function (pl) {
       if (pl === 'bayit') return;
-      const who = holdersAt(pl), won = !!cap[pl];
+      const who = holdersAt(pl), won = !!cap[pl] || !!(G.foe && G.foe.lostUnseen[pl]);  // נתפס בלי שאיש ראה: נשאר "בידינו" במפה (ערפל)
       if (!won && !who.length) return;
       const q = ctrNc(M.places[pl]), col = won ? '#7de3a1' : '#5cc8ff', r = U * 1.35;
       el('circle', ext({ cx: q[0], cy: q[1], r: r, fill: col, 'fill-opacity': won ? .1 : .06, stroke: col, 'stroke-opacity': won ? .75 : .5, 'stroke-width': won ? 1.6 : 1.1, 'stroke-dasharray': won ? '' : '6 4' }), gDyn);
@@ -857,7 +874,7 @@
   // 🔔 בכותרת מכבה ומדליק (נשמר במכשיר). לא מציגים הודעה של שיחה שפתוחה מולך.
   const NKEY = 'arafel.notify.v1';
   let notifyOn = (function () { try { return localStorage.getItem(NKEY) !== 'off'; } catch (e) { return true; } })();
-  const ALARM = ['casualty', 'friendly', 'retreat', 'evac', 'nudge', 'ammo', 'stuck', 'offer', 'supply'];
+  const ALARM = ['casualty', 'friendly', 'retreat', 'evac', 'nudge', 'ammo', 'stuck', 'offer', 'supply', 'attack', 'lost'];
   function drawBell() { $('bellBtn').setAttribute('aria-pressed', notifyOn); $('bellBtn').title = notifyOn ? 'התראות פועלות (לחיצה: לכבות)' : 'התראות כבויות (לחיצה: להדליק)'; }
   function askSysPermission() { try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) { /* לא נתמך */ } }
   $('bellBtn').onclick = function () {
