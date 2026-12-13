@@ -673,8 +673,8 @@ a.arafel-link:hover, a.arafel-link:focus-visible { border-color: #5cc8ff; }
 .vm-score { font-size: 2.4rem; font-weight: bold; color: var(--green); direction: ltr; text-align: end; line-height: 1.1; }
 
 /* משפט מתחלף ו-INFESTISSUMAM (13.12) */
-.vm-quote { margin: 0 0 16px; max-width: 640px; cursor: pointer; }
-.vm-quote blockquote { margin: 0; padding: 6px 14px; border-right: 2px solid var(--amber); text-align: right; color: #c9d3cc;
+.vm-quote { margin: 0 auto 16px; max-width: 640px; cursor: pointer; text-align: center; }
+.vm-quote blockquote { margin: 0; padding: 6px 14px; text-align: center; color: #c9d3cc;
   font-family: var(--sans); font-style: italic; font-size: 1rem; line-height: 1.6; }
 .vm-quote blockquote::before { content: '"'; color: var(--amber); }
 .vm-quote blockquote::after { content: '"'; color: var(--amber); }

@@ -5,8 +5,8 @@
   'use strict';
   const K = window.KodKod;
   const S = window.KodKodSound;
-  const VERSION = '1.8'; // מעלים כשמעדכנים את האתר עם שינוי שהשחקן רואה
-  const BUILD = '13.12.26 · 99b50bf+'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
+  const VERSION = '1.81'; // מעלים כשמעדכנים את האתר עם שינוי שהשחקן רואה
+  const BUILD = '13.12.26 · ab2357a+'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
   const DEV = /[?&]dev=1/.test(location.search);
   const FAST = /[?&]fast=1/.test(location.search);
   const appEl = document.getElementById('app');
@@ -245,14 +245,14 @@
   function pageButton(p, snippet, locked) {
     const b = btn('wiki-item' + (readMap()[p.path] ? ' read' : ''), null, function () { openWiki(p.path); });
     const m = meta().get(p.path);
-    b.appendChild(el('span', 'wiki-title', (locked ? '🔒 ' : '') + p.title));
+    b.appendChild(el('span', 'wiki-title', p.title + (locked ? ' (נעול)' : '')));
     const s = snippet != null ? snippet : (locked ? 'ספוילר לתיק שעוד לא שיחקת.' : m.snip);
     if (s) b.appendChild(el('span', 'wiki-snippet', s));
     const foot = el('span', 'wiki-foot');
     if (!locked && m.words) foot.appendChild(el('span', null, m.min + ' דק׳'));
     const nq = locked ? 0 : questionsFor(p.path).length;
     if (nq) foot.appendChild(el('span', 'q', nq + ' שאלות'));
-    if (readMap()[p.path]) foot.appendChild(el('span', 'ok', '✓ נקרא'));
+    if (readMap()[p.path]) foot.appendChild(el('span', 'ok', 'נקרא'));
     if (foot.childNodes.length) b.appendChild(foot);
     return b;
   }
@@ -325,7 +325,7 @@
       const st = store.get(RECALL_KEY, {});
       const known = allQuestions().filter(function (q) { return st[q.id] && st[q.id].b >= 2; }).length;
       const c = btn('panel vm-action vm-practice', null, function () { openWiki('practice'); });
-      c.append(el('h3', null, 'תרגול'), el('div', 'vm-action-title', '✎ ' + nQ + ' שאלות, מתי שבא לך'),
+      c.append(el('h3', null, 'תרגול'), el('div', 'vm-action-title', nQ + ' שאלות, מתי שבא לך'),
         el('span', 'muted small', known ? 'אתה שולט ב-' + known + ' מהן' : 'לפי תיק, או הכול מעורבב'));
       row.appendChild(c);
     }
@@ -333,7 +333,7 @@
     const pool = unread.length ? unread : pages.filter(function (p) { return !spoilerLocked(p.path); });
     if (pool.length) {
       const c = btn('panel vm-action vm-random', null, function () { openWiki(pool[Math.floor(Math.random() * pool.length)].path); });
-      c.append(el('h3', null, 'ערך אקראי'), el('div', 'vm-action-title', '🎲 תפתיע אותי'),
+      c.append(el('h3', null, 'ערך אקראי'), el('div', 'vm-action-title', 'תפתיע אותי'),
         el('span', 'muted small', unread.length ? 'מתוך ' + unread.length + ' שעוד לא קראת' : 'קראת הכול. כל הכבוד.'));
       row.appendChild(c);
     }
@@ -451,7 +451,7 @@
 
     if (spoilerLocked(p.path)) {
       const box = el('div', 'panel warn spoiler');
-      box.appendChild(el('h3', null, '⚠️ ספוילר'));
+      box.appendChild(el('h3', null, 'ספוילר'));
       box.appendChild(el('p', null, 'הדף הזה חושף קרב מתיק שעוד לא שיחקת. מומלץ לשחק קודם.'));
       box.appendChild(btn('btn ghost', 'לפתוח בכל זאת', function () {
         const open = store.get('kodkod.spoilerOpen', []);
@@ -470,9 +470,9 @@
     pushRecent(p.path);
     const m = meta().get(p.path), qs = questionsFor(p.path);
     const info = el('div', 'vm-meta');
-    info.appendChild(el('span', null, '⏱ ' + m.min + ' דק׳ קריאה'));
-    if (qs.length) info.appendChild(el('span', 'q', '✎ ' + Math.min(4, qs.length) + ' שאלות בסוף'));
-    if (readMap()[p.path]) info.appendChild(el('span', 'ok', '✓ נקרא'));
+    info.appendChild(el('span', null, m.min + ' דק׳ קריאה'));
+    if (qs.length) info.appendChild(el('span', 'q', Math.min(4, qs.length) + ' שאלות בסוף'));
+    if (readMap()[p.path]) info.appendChild(el('span', 'ok', 'נקרא'));
     head.appendChild(info);
 
     // קישורים פנימיים נשארים באפליקציה, חיצוניים נפתחים בלשונית חדשה
@@ -713,12 +713,12 @@
 
     const row = el('div', 'vm-row');
     const mix = btn('panel vm-action', null, function () { startPractice(function () { return true; }, 'הכול'); });
-    mix.append(el('h3', null, 'הכול מעורבב'), el('div', 'vm-action-title', '🎯 סבב של ' + Math.min(PRACTICE_N, qs.length)),
+    mix.append(el('h3', null, 'הכול מעורבב'), el('div', 'vm-action-title', 'סבב של ' + Math.min(PRACTICE_N, qs.length)),
       el('span', 'muted small', 'מכל התיקים, קודם מה שחלש'));
     row.appendChild(mix);
     if (all.weak) {
       const w = btn('panel vm-action vm-weak', null, function () { startPractice(function (q) { return qLevel(store.get(RECALL_KEY, {}), q) === 'weak'; }, 'מה שלא ידעתי'); });
-      w.append(el('h3', null, 'מה שלא ידעתי'), el('div', 'vm-action-title', '↺ ' + all.weak + ' שאלות'), el('span', 'muted small', 'רק מה שפספסת בפעם האחרונה'));
+      w.append(el('h3', null, 'מה שלא ידעתי'), el('div', 'vm-action-title', all.weak + ' שאלות'), el('span', 'muted small', 'רק מה שפספסת בפעם האחרונה'));
       row.appendChild(w);
     }
     wrap.appendChild(row);
