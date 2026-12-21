@@ -3,12 +3,12 @@
  * רשת קודם: כשיש חיבור תמיד מקבלים את הגרסה החדשה, והעותק מתעדכן. בלי חיבור, העותק.
  * כשמשנים את רשימת הקבצים כאן, מעלים את מספר הגרסה ב-CACHE.
  */
-const CACHE = 'kodkod-v11';
+const CACHE = 'kodkod-v13';
 
 const CORE = [
   './', 'index.html', 'manifest.webmanifest',
-  'src/style.css', 'src/engine.js', 'src/wiki.js', 'src/recall.js', 'src/sound.js', 'src/app.js', 'vendor/marked.min.js',
-  'data/dictionary.json', 'content/welcome.md', 'content/recall.md',
+  'src/style.css', 'src/engine.js', 'src/wiki.js', 'src/recall.js', 'src/leaders.js', 'src/sound.js', 'src/app.js', 'vendor/marked.min.js',
+  'data/dictionary.json', 'content/welcome.md', 'content/recall.md', 'content/leaders.md', 'content/changes.md', 'icons/arafel/concordia.svg', 'icons/arafel/marca.svg',
   'scenarios/index.json', 'wiki/index.json',
   'sounds/static.mp3', 'sounds/squelch.mp3',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'

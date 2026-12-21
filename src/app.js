@@ -5,8 +5,8 @@
   'use strict';
   const K = window.KodKod;
   const S = window.KodKodSound;
-  const VERSION = '1.82'; // מעלים כשמעדכנים את האתר עם שינוי שהשחקן רואה
-  const BUILD = '21.12.26 · 698b7ee+'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
+  const VERSION = '1.84'; // מעלים כשמעדכנים את האתר עם שינוי שהשחקן רואה
+  const BUILD = '21.12.26 · 67038a6+'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
   const DEV = /[?&]dev=1/.test(location.search);
   const FAST = /[?&]fast=1/.test(location.search);
   const appEl = document.getElementById('app');
@@ -65,6 +65,7 @@
   };
 
   function go(s) { screen = s; sheet = null; draw(); window.scrollTo(0, 0); }
+  const go_ = go; // בתוך teaser יש משתנה בשם go (הקישור)
 
   /* ---------- חשיפה וספוילרים ----------
    * תרחיש נחשף כשהשחקן מגיע למסך החשיפה. עד אז, דפי ויקי שהתרחיש מסמן כספוילר (spoilerPages)
@@ -138,6 +139,9 @@
   const R = window.KodKodRecall;
   let recall = null;           // { [נתיב דף]: [שאלות] } מתוך content/recall.md
   let review = null;           // חזרה יומית פתוחה: { queue, i, shown, first: {id: ידע?}, again: {} }
+  const L = window.KodKodLeaders;
+  let leaders = null;          // ציר הנהגה: נתונים מ-content/leaders.md, ושאלות שנבנו מהם (21.12)
+  let leadersTab = 'time';
 
   function openWiki(path, anchor) {
     review = null;
@@ -163,6 +167,13 @@
         sec.questions.forEach(function (q) { q.path = p.path; });
         recall[p.path] = (recall[p.path] || []).concat(sec.questions);
       });
+      if (screen === 'wiki') draw();
+      return fetch('content/leaders.md', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; });
+    }).then(function (md) {
+      if (!md || !L) return;
+      const data = L.parse(md);
+      if (DEV) L.check(data).forEach(function (x) { console.warn('leaders.md:', x); });
+      leaders = { data: data, qs: L.questions(data) };
       if (screen === 'wiki') draw();
     }).catch(function () { if (wiki === 'loading') wiki = 'error'; if (screen === 'wiki') draw(); });
   }
@@ -235,6 +246,7 @@
     }
     if (review) drawReview(wrap);
     else if (wikiPage === 'practice') drawPractice(wrap);
+    else if (wikiPage === 'leaders') drawLeaders(wrap);
     else if (wikiPage && wikiPage.indexOf('dir:') === 0) drawWikiFolder(wrap, wikiPage.slice(4));
     else if (wikiPage) drawWikiPage(wrap);
     else drawWikiHome(wrap);
@@ -329,6 +341,7 @@
         el('span', 'muted small', known ? 'אתה שולט ב-' + known + ' מהן' : 'לפי תיק, או הכול מעורבב'));
       row.appendChild(c);
     }
+    if (leaders) row.appendChild(leadersTile());
     const unread = pages.filter(function (p) { return !read[p.path] && !spoilerLocked(p.path) && meta().get(p.path).words > 30; });
     const pool = unread.length ? unread : pages.filter(function (p) { return !spoilerLocked(p.path); });
     if (pool.length) {
@@ -640,7 +653,7 @@
   }
 
   function drawReviewBox(wrap) {
-    const qs = allQuestions();
+    const qs = allQuestions().concat(leaderQs());
     if (!qs.length) return;
     const st = store.get(RECALL_KEY, {});
     const ids = qs.map(function (q) { return q.id; });
@@ -650,7 +663,7 @@
     if (due.length) {
       box.appendChild(el('h3', null, 'חזרה יומית'));
       box.appendChild(el('span', 'big', String(due.length)));
-      box.appendChild(el('p', null, due.length === 1 ? 'שאלה אחת מחכה לך, מערכים שקראת.' : 'שאלות מחכות לך, מערכים שקראת.'));
+      box.appendChild(el('p', null, due.length === 1 ? 'שאלה אחת מחכה לך, ממה שקראת ותרגלת.' : 'שאלות מחכות לך, ממה שקראת ותרגלת.'));
       box.appendChild(btn('btn small', 'להתחיל', function () {
         const byId = {}; qs.forEach(function (q) { byId[q.id] = q; });
         review = { queue: due.map(function (id) { return byId[id]; }), i: 0, shown: false, first: {}, again: {} };
@@ -674,15 +687,15 @@
   const PRACTICE_N = 10;
   function qFolder(q) { const p = wiki.byPath.get(q.path); return p ? (W.displayFolder(p.folder)[0] || 'עוד') : 'עוד'; }
   function qLevel(st, q) { const c = st[q.id]; return !c || !c.n ? 'new' : c.b === 0 ? 'weak' : c.b >= 2 ? 'known' : 'mid'; }
-  function startPractice(pick, title) {
+  function startPractice(pick, title, src) {
     const st = store.get(RECALL_KEY, {});
-    const pool = allQuestions().filter(pick);
+    const pool = (src ? src() : allQuestions()).filter(pick);
     const rank = { weak: 0, new: 1, mid: 2, known: 3 };
     pool.forEach(function (q) { q._r = rank[qLevel(st, q)] + Math.random() * 1.5; });
     pool.sort(function (a, b) { return a._r - b._r; });
     const queue = pool.slice(0, PRACTICE_N);
     for (let i = queue.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = queue[i]; queue[i] = queue[j]; queue[j] = t; }
-    review = { queue: queue, i: 0, shown: false, first: {}, again: {}, practice: true, pick: pick, title: title };
+    review = { queue: queue, i: 0, shown: false, first: {}, again: {}, practice: true, pick: pick, title: title, src: src };
     draw(); window.scrollTo(0, 0);
   }
   function drawPractice(wrap) {
@@ -721,6 +734,7 @@
       w.append(el('h3', null, 'מה שלא ידעתי'), el('div', 'vm-action-title', all.weak + ' שאלות'), el('span', 'muted small', 'רק מה שפספסת בפעם האחרונה'));
       row.appendChild(w);
     }
+    if (leaders) row.appendChild(leadersTile());
     wrap.appendChild(row);
 
     wrap.appendChild(el('div', 'vm-label', 'לפי תיק'));
@@ -758,7 +772,7 @@
         (r.practice ? 'מה שלא ידעת יחזור אליך מחר בחזרה היומית.' : 'מה שידעת יחזור בעוד כמה ימים, ומה שלא, מחר.')));
       const row = el('div', 'recall-grade');
       if (r.practice) {
-        row.append(btn('btn small', 'עוד סבב', function () { startPractice(r.pick, r.title); }),
+        row.append(btn('btn small', 'עוד סבב', function () { startPractice(r.pick, r.title, r.src); }),
           btn('btn ghost small', 'חזרה לתרגול', function () { review = null; draw(); window.scrollTo(0, 0); }));
       } else row.appendChild(btn('btn small', 'חזרה ל-Vermilion', function () { review = null; draw(); window.scrollTo(0, 0); }));
       box.appendChild(row);
@@ -766,12 +780,13 @@
       return;
     }
     const q = r.queue[r.i];
-    const p = wiki.byPath.get(q.path);
+    const p = q.path ? wiki.byPath.get(q.path) : null;
     const dots = el('div', 'review-count');
     r.queue.forEach(function (x, k) { dots.appendChild(el('i', k < r.i ? 'done' : k === r.i ? 'now' : null)); });
-    wrap.append(dots, el('p', 'muted small', (r.i + 1) + ' / ' + r.queue.length + (p ? ' · ' + p.title : '')));
-    const again = p ? btn('btn ghost small recall-reread', 'לקרוא שוב את "' + p.title + '"', function () { review = null; openWiki(p.path); }) : null;
-    wrap.appendChild(card(q, r.shown, function () { r.shown = true; draw(); }, function (knew) {
+    wrap.append(dots, el('p', 'muted small', (r.i + 1) + ' / ' + r.queue.length + (p ? ' · ' + p.title : q.leaders ? ' · ציר הנהגה' : '')));
+    const again = p ? btn('btn ghost small recall-reread', 'לקרוא שוב את "' + p.title + '"', function () { review = null; openWiki(p.path); })
+      : q.leaders ? btn('btn ghost small recall-reread', 'לפתוח את ציר ההנהגה', function () { review = null; leadersTab = q.role; openWiki('leaders'); }) : null;
+    wrap.appendChild((q.kind === 'order' ? orderCard : card)(q, r.shown, function () { r.shown = true; draw(); }, function (knew) {
       // רק הניסיון הראשון היום קובע מתי השאלה תחזור. מה שלא ידעת חוזר עוד פעם בסוף החזרה (פעם אחת).
       if (!(q.id in r.first)) {
         r.first[q.id] = knew;
@@ -785,6 +800,180 @@
       if (!knew && !r.again[q.id]) { r.again[q.id] = true; r.queue.push(q); }
       r.i++; r.shown = false; draw(); window.scrollTo(0, 0);
     }, r.shown ? again : null));
+  }
+
+  /* ---------- ציר הנהגה: נשיאים, ראשי ממשלה ורמטכ"לים (21.12, Maul) ----------
+   * src/leaders.js (הנתונים והשאלות), content/leaders.md (הרשימות, התקופות והאירועים).
+   * שלושה דברים במסך אחד: ציר זמן משותף לפי תקופות (כל רשימה עוזרת לזכור את השתיים האחרות),
+   * רשימות פשוטות, ותרגול שליפה. שאלה שענית עליה פעם אחת נכנסת לחזרה היומית, כמו שאלות הוויקי. */
+
+  function leaderQs() { return leaders ? leaders.qs : []; }
+  // דף בוויקי לאדם: לפי מספר בתיקייה של התפקיד ("(5) יצחק רבין"), רק אם יש בו תוכן
+  function leaderPage(role, n) {
+    if (!wiki || !wiki.pages) return null;
+    const f = L.ROLES[role].folder, pre = '(' + n + ')';
+    return wiki.pages.find(function (p) {
+      return String(p.folder).split('/').pop() === f && p.title.indexOf(pre) === 0 && meta().get(p.path).words > 20;
+    }) || null;
+  }
+  function leaderName(role, t, cls) {
+    const pg = leaderPage(role, t.n);
+    const b = pg ? btn('ldr-name link ' + (cls || ''), t.name, function () { openWiki(pg.path); }) : el('span', 'ldr-name ' + (cls || ''), t.name);
+    return b;
+  }
+  function leadersTile() {
+    const qs = leaderQs(), st = store.get(RECALL_KEY, {});
+    const known = qs.filter(function (q) { return st[q.id] && st[q.id].b >= 2; }).length;
+    const c = btn('panel vm-action vm-leaders', null, function () { openWiki('leaders'); });
+    c.append(el('h3', null, 'ציר הנהגה'), el('div', 'vm-action-title', 'נשיאים, ראשי ממשלה ורמטכ"לים'),
+      el('span', 'muted small', known ? 'אתה שולט ב-' + known + ' מתוך ' + qs.length + ' שאלות' : 'ציר זמן, רשימות ו-' + qs.length + ' שאלות'));
+    return c;
+  }
+  const LDR_KINDS = [
+    ['all', 'הכול מעורבב', 'מכל הסוגים, קודם מה שחלש'],
+    ['next', 'מי בא אחרי?', 'לפי הסדר, אחד אחרי השני'],
+    ['event', 'מלחמות ואירועים', 'מי היה ראש הממשלה, הרמטכ"ל והנשיא'],
+    ['order', 'סדר לפי הסדר', 'חמישה שמות, לסדר נכון'],
+    ['num', 'לפי מספר', 'מי היה הנשיא השישי, וכדומה']
+  ];
+
+  function drawLeaders(wrap) {
+    wrap.appendChild(wikiBar());
+    const head = el('header', 'vm-fhead tint-cyan');
+    head.append(el('span', 'vm-code', 'ציר'), el('h2', null, 'ציר הנהגה'),
+      el('div', 'sub', 'נשיאים, ראשי ממשלה ורמטכ"לים. לא לשנן שמות: לחבר כל שם למה שקרה בזמנו, וכל רשימה תעזור לזכור את השתיים האחרות.'));
+    wrap.appendChild(head);
+    if (!leaders) { wrap.appendChild(el('p', 'muted', 'טוען…')); return; }
+    const qs = leaderQs(), st = store.get(RECALL_KEY, {});
+
+    wrap.appendChild(el('div', 'vm-label', 'תרגול'));
+    const row = el('div', 'vm-row ldr-drills');
+    LDR_KINDS.forEach(function (k) {
+      const list = qs.filter(function (q) { return k[0] === 'all' || q.kind === k[0]; });
+      const known = list.filter(function (q) { return st[q.id] && st[q.id].b >= 2; }).length;
+      const c = btn('panel vm-action' + (k[0] === 'all' ? ' vm-practice' : ''), null, function () {
+        startPractice(function (q) { return k[0] === 'all' || q.kind === k[0]; }, 'ציר הנהגה · ' + k[1], leaderQs);
+      });
+      c.append(el('h3', null, k[1]), el('span', 'muted small', k[2]),
+        el('span', 'muted small', list.length + ' שאלות' + (known ? ' · שולט ב-' + known : '')));
+      row.appendChild(c);
+    });
+    wrap.appendChild(row);
+    wrap.appendChild(el('p', 'muted small', 'כל שאלה שענית עליה נכנסת לחזרה היומית: מחר, בעוד 3 ימים, בעוד שבוע, וכן הלאה.'));
+
+    const tabs = el('div', 'ldr-tabs');
+    [['time', 'ציר זמן'], ['pm', 'ראשי ממשלה'], ['cos', 'רמטכ"לים'], ['pres', 'נשיאים']].forEach(function (t) {
+      tabs.appendChild(btn(leadersTab === t[0] ? 'on' : '', t[1], function () { leadersTab = t[0]; draw(); }));
+    });
+    wrap.appendChild(tabs);
+    if (leadersTab === 'time') drawLeadersTimeline(wrap);
+    else drawLeadersList(wrap, leadersTab);
+  }
+
+  function drawLeadersTimeline(wrap) {
+    const d = leaders.data;
+    const legend = el('div', 'ldr-legend');
+    L.ORDER.forEach(function (k) { legend.appendChild(el('span', 'ldr-role r-' + k, L.ROLES[k].many)); });
+    wrap.appendChild(legend);
+    L.eras(d).forEach(function (e) {
+      const box = el('section', 'panel ldr-era');
+      const h = el('div', 'ldr-era-head');
+      h.append(el('span', 'ldr-years', e.from + '–' + (e.to || 'היום')), el('h3', null, e.name));
+      box.appendChild(h);
+      L.ORDER.forEach(function (k) {
+        const line = el('div', 'ldr-chain r-' + k);
+        line.appendChild(el('span', 'ldr-role r-' + k, L.ROLES[k].many));
+        const names = el('span', 'ldr-names');
+        e.who[k].forEach(function (t, i) {
+          const w = el('span', 'ldr-who');
+          w.append(leaderName(k, t), el('small', null, L.years(t)));
+          names.appendChild(w);
+        });
+        line.appendChild(names);
+        box.appendChild(line);
+      });
+      if (e.events.length) {
+        const evs = el('div', 'ldr-events');
+        e.events.forEach(function (ev) {
+          const r = el('div', 'ldr-ev');
+          r.appendChild(el('span', 'ldr-ev-year', String(ev.y)));
+          const body = el('div', 'ldr-ev-body');
+          body.appendChild(el('b', null, ev.name));
+          const who = el('div', 'ldr-ev-who');
+          L.ORDER.forEach(function (k) {
+            if (ev.who[k]) who.appendChild(el('span', 'ldr-chip r-' + k, L.short(ev.who[k])));
+          });
+          body.appendChild(who);
+          if (ev.note) body.appendChild(el('div', 'muted small', ev.note));
+          r.appendChild(body);
+          evs.appendChild(r);
+        });
+        box.appendChild(evs);
+      }
+      wrap.appendChild(box);
+    });
+  }
+
+  function drawLeadersList(wrap, role) {
+    const ppl = L.people(leaders.data, role);
+    const box = el('section', 'panel ldr-list');
+    const tbl = el('table', 'ldr-table');
+    ppl.forEach(function (p) {
+      const tr = el('tr');
+      const name = el('td', 'ldr-td-name');
+      name.appendChild(leaderName(role, p.terms[0]));
+      const note = p.terms.map(function (t) { return t.note; }).filter(Boolean).join(' ');
+      if (note) name.appendChild(el('div', 'muted small', note));
+      name.insertBefore(el('div', 'ldr-y', L.yearsOf(p)), name.childNodes[1] || null);
+      tr.append(el('td', 'ldr-n', String(p.n)), name);
+      tbl.appendChild(tr);
+    });
+    box.appendChild(tbl);
+    wrap.appendChild(box);
+    if (role === 'pm') wrap.appendChild(el('p', 'muted small', 'המספר הוא של האדם, לא של הקדנציה: מי שחזר לתפקיד שומר על המספר שלו. ממלאי מקום זמניים לא ברשימה.'));
+  }
+
+  // תרגיל "סדר לפי הסדר": לוחצים על השמות לפי הסדר. כשכולם נבחרו, בודקים: נכון = ידעתי.
+  const orderState = {};
+  function orderCard(q, shown, onShow, onGrade) {
+    let s = orderState[q.id];
+    if (!s || (!shown && s.done)) {
+      const sh = q.items.slice();
+      do { for (let i = sh.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = sh[i]; sh[i] = sh[j]; sh[j] = t; } }
+      while (sh.every(function (x, i) { return x === q.items[i]; }));
+      s = orderState[q.id] = { shuf: sh, picked: [], done: false };
+    }
+    const c = el('div', 'recall-card order-card');
+    c.appendChild(el('p', 'recall-q', q.q));
+    const picked = el('ol', 'order-picked');
+    s.picked.forEach(function (x, i) {
+      const li = el('li', s.done ? (x === q.items[i] ? 'ok' : 'bad') : null, x);
+      picked.appendChild(li);
+    });
+    if (s.picked.length) c.appendChild(picked);
+    if (!s.done) {
+      c.appendChild(el('p', 'muted small', s.picked.length ? 'מי הבא?' : 'לחץ על השמות לפי הסדר, מהראשון לאחרון.'));
+      const pool = el('div', 'order-pool');
+      s.shuf.forEach(function (x) {
+        if (s.picked.indexOf(x) !== -1) return;
+        pool.appendChild(btn('btn ghost small', x, function () {
+          s.picked.push(x);
+          if (s.picked.length === q.items.length) { s.done = true; onShow(); } else draw();
+        }));
+      });
+      c.appendChild(pool);
+      if (s.picked.length) c.appendChild(btn('btn ghost small', 'בטל את האחרון', function () { s.picked.pop(); draw(); }));
+      return c;
+    }
+    const right = L.orderRight(q, s.picked);
+    c.appendChild(el('p', right ? 'order-verdict ok' : 'order-verdict bad', right ? 'נכון!' : 'לא בדיוק. הסדר הנכון:'));
+    const a = el('div', 'recall-a prose');
+    a.innerHTML = W.render(q.a, wiki, null);
+    c.appendChild(a);
+    const row = el('div', 'recall-grade');
+    row.appendChild(btn('btn small', 'הבא', function () { delete orderState[q.id]; onGrade(right); }));
+    c.appendChild(row);
+    return c;
   }
 
   /* ---------- תיקים ---------- */
@@ -965,11 +1154,16 @@
     arafel.href = 'arafel/';
     list.append(c, el('div', 'next', 'התיק הבא יתווסף כאן'), arafel);
     root.appendChild(list);
+    const news = btn('whatsnew', 'מה חדש ›', function () { S.ui('click'); go('changes'); }); // Maul 21.12
+    if (store.get('kodkod.changes.seen', '') !== VERSION) news.appendChild(el('span', 'whatsnew-dot'));
+    root.appendChild(news);
     root.appendChild(el('div', 'version', 'קודקוד ' + VERSION + ' · ' + BUILD));
-    if (enter && !store.get('kodkod.teaser.arafel2', false)) teaser(anim.indexOf('home-boot') !== -1 ? 2200 : 500);
+    if (enter && !store.get(TEASER, false)) teaser(anim.indexOf('home-boot') !== -1 ? 2200 : 500);
   }
 
-  // הודעה חד פעמית על ערפל (Maul, 4.12): קופצת פעם אחת, נסגרת באיקס, ומשם נשארת רק בכרטיס ברשימת התיקים
+  // הודעה חד פעמית על ערפל (Maul, 4.12): קופצת פעם אחת, נסגרת באיקס, ומשם נשארת רק בכרטיס ברשימת התיקים.
+  // 21.12 (Maul: "לערפל תיתן טיזר של מה יקרה בקרוב"): מפתח חדש, כדי שגם מי שסגר את הקודמת יראה מה מגיע.
+  const TEASER = 'kodkod.teaser.arafel3';
   function teaser(delay) {
     if (document.querySelector('.teaser')) return;
     const box = el('div', 'teaser');
@@ -978,24 +1172,92 @@
     const card = el('div', 'teaser-card');
     const x = btn('teaser-x', '✕', close);
     x.setAttribute('aria-label', 'סגור');
+    const flags = el('div', 'teaser-flags');
+    [['icons/arafel/concordia.svg', 'הדגל של קונקורדיה'], ['icons/arafel/marca.svg', 'הדגל של המרקה']].forEach(function (f) {
+      const im = el('img'); im.src = f[0]; im.alt = f[1]; flags.appendChild(im);
+    });
+    const soon = el('ul', 'teaser-soon');
+    ['עולם חדש: קונקורדיה מול המרקה', 'אויב אנושי עם מפקדים, מורל ואספקה', 'העיתון OPUS: לא כל מה שמשודר קרה'].forEach(function (t) {
+      soon.appendChild(el('li', null, t));
+    });
     const go = el('a', 'teaser-go', 'להיכנס לערפל ›'); go.href = 'arafel/'; // 5.12: ערפל פתוח
-    card.append(x, el('div', 'teaser-text', 'ערפל.'), go);
+    const more = btn('teaser-more', 'מה עוד בקרוב ›', function () { close(); go_('changes'); });
+    card.append(x, el('div', 'teaser-text', 'ערפל.'), el('div', 'teaser-sub', 'בקרוב'), flags, soon, go, more);
     box.appendChild(card);
     box.addEventListener('click', function (e) { if (e.target === box) close(); });
     function key(e) { if (e.key === 'Escape') close(); }
     function close() {
-      store.set('kodkod.teaser.arafel2', true);
+      store.set(TEASER, true);
       document.removeEventListener('keydown', key);
       S.ui('click');
       box.classList.add('out');
       setTimeout(function () { box.remove(); }, 250);
     }
     setTimeout(function () {
-      if (screen !== 'cases' || store.get('kodkod.teaser.arafel2', false)) return;
+      if (screen !== 'cases' || store.get(TEASER, false)) return;
       document.body.appendChild(box);
       document.addEventListener('keydown', key);
       x.focus();
     }, delay);
+  }
+
+  /* ---------- מה חדש (Maul 21.12) ----------
+   * content/changes.md: "## גרסה · תאריך" ושורות "- ...". שורה שמתחילה ב"ערפל:" וקטע שהכותרת שלו כוללת "ערפל"
+   * נצבעים בתכלת של ערפל (--ours ב-arafel/arafel.css).
+   */
+  let changes = null; // null = לא נטען, 'loading', 'error', או רשימת קטעים
+  function parseChanges(text) {
+    const out = [];
+    text.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/).forEach(function (line) {
+      const h = line.match(/^##\s+(.+)$/), it = line.match(/^\s*[-*]\s+(.+)$/);
+      if (h) {
+        const parts = h[1].split('·').map(function (x) { return x.trim(); });
+        out.push({ title: parts[0], date: parts[1] || '', arafel: /ערפל/.test(h[1]), items: [] });
+      } else if (it && out.length) {
+        const m = it[1].match(/^(ערפל|Vermilion):\s*(.+)$/);
+        out[out.length - 1].items.push({ text: m ? m[2] : it[1], tag: m ? m[1] : '', arafel: !!m && m[1] === 'ערפל' });
+      }
+    });
+    return out;
+  }
+  function drawChanges(root) {
+    store.set('kodkod.changes.seen', VERSION);
+    const wrap = el('div', 'screen changes');
+    wrap.appendChild(bar('תיקים', 'cases', 'קודקוד ' + VERSION));
+    wrap.appendChild(el('h2', null, 'מה חדש'));
+    if (changes === null) {
+      changes = 'loading';
+      fetch('content/changes.md', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.text(); })
+        .then(function (t) { changes = parseChanges(t); }, function () { changes = 'error'; })
+        .then(function () { if (screen === 'changes') draw(); });
+    }
+    if (!Array.isArray(changes)) {
+      wrap.appendChild(el('div', 'sub', changes === 'error' ? 'לא הצלחנו לטעון. נסו שוב כשיש חיבור.' : 'טוען...'));
+      if (changes === 'error') changes = null;
+      root.appendChild(wrap);
+      return;
+    }
+    changes.forEach(function (sec) {
+      const box = el('section', 'chg' + (sec.arafel ? ' chg-arafel' : '') + (sec.title === VERSION ? ' chg-now' : ''));
+      const head = el('div', 'chg-head');
+      head.append(el('b', null, sec.title), el('span', null, sec.date));
+      box.appendChild(head);
+      if (sec.arafel) {
+        const flags = el('div', 'chg-flags');
+        ['icons/arafel/concordia.svg', 'icons/arafel/marca.svg'].forEach(function (src) { const im = el('img'); im.src = src; im.alt = ''; flags.appendChild(im); });
+        box.appendChild(flags);
+      }
+      const ul = el('ul');
+      sec.items.forEach(function (it) {
+        const li = el('li', it.arafel ? 'arafel' : null);
+        if (it.tag) li.appendChild(el('span', 'chg-tag', it.tag));
+        li.appendChild(document.createTextNode(it.text));
+        ul.appendChild(li);
+      });
+      box.appendChild(ul);
+      wrap.appendChild(box);
+    });
+    root.appendChild(wrap);
   }
 
   /* ---------- תדריך ---------- */
@@ -1769,6 +2031,7 @@
     else if (screen === 'journal') drawJournal(appEl);
     else if (screen === 'welcome') drawWelcome(appEl);
     else if (screen === 'wiki') drawWiki(appEl);
+    else if (screen === 'changes') drawChanges(appEl);
     drawNav();
 
     appEl.querySelectorAll('[data-scroll]').forEach(function (n) {
