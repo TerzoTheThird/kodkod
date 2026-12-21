@@ -6,7 +6,7 @@
   const K = window.KodKod;
   const S = window.KodKodSound;
   const VERSION = '1.84'; // מעלים כשמעדכנים את האתר עם שינוי שהשחקן רואה
-  const BUILD = '21.12.26 · 67038a6+'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
+  const BUILD = '21.12.26 · 8334991+'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
   const DEV = /[?&]dev=1/.test(location.search);
   const FAST = /[?&]fast=1/.test(location.search);
   const appEl = document.getElementById('app');
@@ -1176,13 +1176,9 @@
     [['icons/arafel/concordia.svg', 'הדגל של קונקורדיה'], ['icons/arafel/marca.svg', 'הדגל של המרקה']].forEach(function (f) {
       const im = el('img'); im.src = f[0]; im.alt = f[1]; flags.appendChild(im);
     });
-    const soon = el('ul', 'teaser-soon');
-    ['עולם חדש: קונקורדיה מול המרקה', 'אויב אנושי עם מפקדים, מורל ואספקה', 'העיתון OPUS: לא כל מה שמשודר קרה'].forEach(function (t) {
-      soon.appendChild(el('li', null, t));
-    });
     const go = el('a', 'teaser-go', 'להיכנס לערפל ›'); go.href = 'arafel/'; // 5.12: ערפל פתוח
     const more = btn('teaser-more', 'מה עוד בקרוב ›', function () { close(); go_('changes'); });
-    card.append(x, el('div', 'teaser-text', 'ערפל.'), el('div', 'teaser-sub', 'בקרוב'), flags, soon, go, more);
+    card.append(x, el('div', 'teaser-text', 'ערפל.'), el('div', 'teaser-sub', 'בקרוב'), flags, go, more);
     box.appendChild(card);
     box.addEventListener('click', function (e) { if (e.target === box) close(); });
     function key(e) { if (e.key === 'Escape') close(); }
