@@ -764,3 +764,67 @@ button.ldr-name.link:hover { text-decoration-color: var(--role, var(--green)); }
   .teaser-card { padding: 44px 20px 28px; }
   .teaser-flags img { height: 52px; }
 }
+
+/* על המחבר(ים) (Maul 22.12): מסגרת דקה, ועליה שבעה סמלים. המקום לפי הסדר ב-EMBLEMS (app.js). */
+.home-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 14px; margin-top: 18px; }
+.home-links .whatsnew { margin: 0; }
+.help-row .help + .help { margin-inline-start: 18px; }
+.author { --sans: 'Segoe UI', 'Noto Sans Hebrew', 'Arial Hebrew', Arial, sans-serif; --em: 60px; padding-bottom: 60px; overflow-x: clip; }
+.author-frame { position: relative; border: 1px solid var(--line2); border-radius: 14px; margin: 52px 0 0; padding: 62px 18px 66px; }
+.author-frame h2 { text-align: center; margin: 0 0 18px; }
+.author-pic { display: grid; width: min(100%, 250px); margin: 0 auto 26px; padding: 10px; border: 0; border-radius: 8px; background: #fff; cursor: default; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+.author-pic img { grid-area: 1 / 1; display: block; width: 100%; height: auto; aspect-ratio: 670 / 790; }
+.author-pic img + img, .author-pic.on img { visibility: hidden; }
+.author-pic.on img + img { visibility: visible; }
+.author-text { max-width: 62ch; margin: 0 auto; font-family: var(--sans); font-size: 1.05rem; line-height: 1.75; }
+.author-part + .author-part { margin-top: 1.5em; }
+.author-text p { margin: 0 0 .55em; }
+/* ההילה: --near = קרבת העכבר (0 עד 1), --lx/--ly = לאן האור נוטה, --flare = הבזק בלחיצה, --pulse = נשימה איטית. הערכים מ-emblemsLook ב-app.js */
+@property --near { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --flare { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --pulse { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --lx { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --ly { syntax: '<length>'; inherits: true; initial-value: 0px; }
+.emblem { position: absolute; width: var(--em); transform: translate(-50%, -50%); background: var(--bg); box-shadow: 0 0 0 7px var(--bg); padding: 0; box-sizing: content-box; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: --near .25s ease-out, --lx .25s ease-out, --ly .25s ease-out; }
+.emblem img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-drag: none;
+  filter: drop-shadow(calc(var(--lx) * .4) calc(var(--ly) * .4) calc(4px + 1px * var(--pulse) + 8px * var(--near) + 8px * var(--flare)) var(--glow))
+    drop-shadow(var(--lx) var(--ly) calc(10px + 5px * var(--pulse) + 26px * var(--near) + 30px * var(--flare)) var(--glow)); }
+.emblem { animation: author-pulse 4.5s ease-in-out infinite; }
+.emblem:nth-child(even) { animation-delay: -2.2s; }
+.emblem.flare { animation: author-pulse 4.5s ease-in-out infinite, author-flare .9s ease-out; }
+.emblem.flare img { animation: author-pop .45s ease-out; }
+@keyframes author-pulse { 50% { --pulse: 1; } }
+@keyframes author-flare { 12% { --flare: 1; } }
+@keyframes author-pop { 30% { transform: scale(1.09); } }
+/* התמונה בגדול, אחרי שתי לחיצות על סמל */
+.viewer { position: fixed; inset: 0; z-index: 60; background: rgba(3, 5, 4, .94); display: grid; place-items: center; animation: tz-in .25s ease-out; }
+.viewer picture { display: contents; }
+.viewer img { width: 100vw; height: 100vh; height: 100dvh; object-fit: contain; }
+.viewer-x { position: absolute; top: calc(12px + env(safe-area-inset-top)); inset-inline-start: 14px; width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--glow); background: rgba(3, 5, 4, .8); color: #fff; font-size: 1.2rem; box-shadow: 0 0 14px var(--glow); }
+.viewer-err { color: var(--muted); }
+.pupil { position: absolute; aspect-ratio: 1; border-radius: 50%; background: #f1f3f1; pointer-events: none; transition: transform .12s ease-out; }
+.pupil-ink { background: #070a08; }
+.pupil-dark { background: var(--glow); opacity: var(--near); }
+@media (prefers-reduced-motion: reduce) { .emblem, .emblem.flare img { animation: none; transition: none; } .emblem.flare { animation: author-flare .9s ease-out; } }
+/* טלפון: שלושה על הקו העליון, ארבעה על התחתון */
+.emblem:nth-child(1) { left: 82%; top: 0; }
+.emblem:nth-child(2) { left: 18%; top: 0; }
+.emblem:nth-child(5) { left: 50%; top: 0; }
+.emblem:nth-child(3) { left: 87%; top: 100%; }
+.emblem:nth-child(7) { left: 62.5%; top: 100%; }
+.emblem:nth-child(6) { left: 37.5%; top: 100%; }
+.emblem:nth-child(4) { left: 13%; top: 100%; }
+@media (max-width: 759px) { .emblem:nth-child(n) { --em: clamp(46px, 15vw, 74px); } .author-frame h2 { font-size: clamp(1.3rem, 7vw, 2rem); } }
+/* מחשב וטאבלט: שלושה בכל צד ואחד למטה */
+@media (min-width: 760px) {
+  .author { --em: 104px; padding-bottom: 90px; }
+  .author-frame { margin: 26px 66px 0; padding: 40px 92px 100px; }
+  .author-pic { width: 340px; }
+  .emblem:nth-child(1) { left: 100%; top: 17%; }
+  .emblem:nth-child(2) { left: 0; top: 17%; }
+  .emblem:nth-child(3) { left: 100%; top: 49%; }
+  .emblem:nth-child(4) { left: 0; top: 49%; }
+  .emblem:nth-child(5) { left: 100%; top: 81%; }
+  .emblem:nth-child(6) { left: 0; top: 81%; }
+  .emblem:nth-child(7) { left: 50%; top: 100%; }
+}

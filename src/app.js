@@ -5,8 +5,8 @@
   'use strict';
   const K = window.KodKod;
   const S = window.KodKodSound;
-  const VERSION = '1.84'; // מעלים כשמעדכנים את האתר עם שינוי שהשחקן רואה
-  const BUILD = '21.12.26 · 8334991+'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
+  const VERSION = '1.85'; // מעלים כשמעדכנים את האתר עם שינוי שהשחקן רואה
+  const BUILD = '22.12.26 · 686b628+'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
   const DEV = /[?&]dev=1/.test(location.search);
   const FAST = /[?&]fast=1/.test(location.search);
   const appEl = document.getElementById('app');
@@ -1132,6 +1132,7 @@
 
     const help = el('div', 'help-row');
     help.appendChild(btn('help', 'צריכים עזרה?', function () { S.ui('click'); go('welcome'); }));
+    help.appendChild(btn('help', 'על המחבר(ים)', function () { S.ui('click'); go('author'); })); // גם למעלה: למטה צריך לגלול כדי לראות (Maul 22.12: "אני לא רואה את זה?")
     inner.appendChild(help);
 
     const s = el('div', 'sect');
@@ -1156,7 +1157,9 @@
     root.appendChild(list);
     const news = btn('whatsnew', 'מה חדש ›', function () { S.ui('click'); go('changes'); }); // Maul 21.12
     if (store.get('kodkod.changes.seen', '') !== VERSION) news.appendChild(el('span', 'whatsnew-dot'));
-    root.appendChild(news);
+    const links = el('div', 'home-links');
+    links.append(news, btn('whatsnew', 'על המחבר(ים) ›', function () { S.ui('click'); go('author'); })); // Maul 22.12
+    root.appendChild(links);
     root.appendChild(el('div', 'version', 'קודקוד ' + VERSION + ' · ' + BUILD));
     if (enter && !store.get(TEASER, false)) teaser(anim.indexOf('home-boot') !== -1 ? 2200 : 500);
   }
@@ -1253,6 +1256,140 @@
       box.appendChild(ul);
       wrap.appendChild(box);
     });
+    root.appendChild(wrap);
+  }
+
+  /* ---------- על המחבר(ים) (Maul 22.12) ----------
+   * הטקסט ב-content/author.md. מסביב מסגרת עם שבעה סמלים (icons/author/*.svg), לכל אחד הילה בצבע שלו.
+   * איסטר אג: כל לחיצה על הציור מחליפה בין הגרסה בלי השפם לגרסה עם השפם. בכוונה אין לזה רמז בעמוד.
+   */
+  const EMBLEMS = [ // הסדר קובע את המקום במסגרת (.emblem:nth-child ב-style.css)
+    ['vader', 'דארת׳ ויידר', '#ff2a2a'], ['maul', 'דארת׳ מול', '#ff5a1f'],
+    ['papa2', 'פאפא אמריטוס השני', '#1fd66b'], ['papa3', 'פאפא אמריטוס השלישי', '#9a5cff'],
+    ['doom', 'דוקטור דום', '#8dff3a'], ['punisher', 'המעניש', '#cfe4ff'],
+    ['truth', 'Truth Enforcers', '#ffc23d']
+  ];
+  // עיניים שמסתכלות על העכבר (Maul 22.12). מידות ביחידות של ה-SVG (200 על 240): מרכז העין הימנית, כמה היא זזה, רדיוס.
+  // לפאפא יש עין לבנה אחת, כמו בתמונה; השנייה נדלקת בצבע ההילה רק כשהעכבר מתקרב (dark).
+  const EYES = {
+    papa2: { x: 143, y: 79, rx: 14, ry: 9, r: 7, dark: true },
+    papa3: { x: 145, y: 88, rx: 12, ry: 10, r: 7, dark: true },
+    maul: { x: 133, y: 126.5, rx: 5, ry: 1.6, r: 3.2 }
+  };
+  const calm = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  // point = {x, y} של העכבר או האצבע, או null כשאין. האור מתחזק לפי הקרבה ונוטה לכיוון, והעיניים מסתכלות לשם.
+  function emblemsLook(point) {
+    appEl.querySelectorAll('.emblem').forEach(function (box) {
+      const im = box.querySelector('img'), b = im.getBoundingClientRect();
+      const dx = point ? point.x - (b.left + b.width / 2) : 0, dy = point ? point.y - (b.top + b.height / 2) : 0;
+      const d = Math.hypot(dx, dy) || 1;
+      const near = point ? Math.max(0, Math.min(1, 1 - (d - b.width / 2) / 300)) : 0;
+      const lean = calm.matches ? 0 : near * Math.min(1, d / b.width) * 12;
+      box.style.setProperty('--near', near.toFixed(3));
+      box.style.setProperty('--lx', (dx / d * lean).toFixed(1) + 'px');
+      box.style.setProperty('--ly', (dy / d * lean).toFixed(1) + 'px');
+      const eye = EYES[box.dataset.name], k = calm.matches ? 0 : Math.min(1, d / (b.width * 1.2)), u = b.width / 200;
+      if (eye) box.querySelectorAll('.pupil').forEach(function (p) {
+        p.style.transform = 'translate(' + (dx / d * k * eye.rx * u).toFixed(1) + 'px,' + (dy / d * k * eye.ry * u).toFixed(1) + 'px)';
+      });
+    });
+  }
+  // התמונה של הסמל על כל המסך: icons/author/pics/<שם>-pc.webp לרוחב, <שם>-phone.webp לאורך. סוגרים ב-X, ב-Esc או בלחיצה.
+  function openPicture(e) {
+    if (document.querySelector('.viewer')) return;
+    S.ui('open');
+    const box = el('div', 'viewer'), pic = el('picture'), src = el('source'), im = el('img');
+    box.style.setProperty('--glow', e[2]);
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', e[1]);
+    src.media = '(orientation: portrait)'; src.srcset = 'icons/author/pics/' + e[0] + '-phone.webp';
+    im.src = 'icons/author/pics/' + e[0] + '-pc.webp'; im.alt = e[1];
+    pic.append(src, im);
+    const x = btn('viewer-x', '✕', close); x.setAttribute('aria-label', 'סגור');
+    im.addEventListener('error', function () { pic.replaceWith(el('div', 'viewer-err', 'התמונה לא נטענה.')); });
+    function key(ev) { if (ev.key === 'Escape') close(); else if (ev.key === 'Tab') ev.preventDefault(); }
+    function close() { document.removeEventListener('keydown', key); box.remove(); }
+    box.append(pic, x);
+    const opened = Date.now();
+    box.addEventListener('click', function () { if (Date.now() - opened > 400) close(); }); // לחיצה שלישית מהירה לא סוגרת מיד
+    document.addEventListener('keydown', key);
+    document.body.appendChild(box);
+    x.focus({ preventScroll: true });
+  }
+  let lookWait = 0, lookBack = 0;
+  function onPoint(e) {
+    if (screen !== 'author') return;
+    const point = { x: e.clientX, y: e.clientY };
+    clearTimeout(lookBack);
+    if (!lookWait) lookWait = requestAnimationFrame(function () { lookWait = 0; emblemsLook(point); });
+    if (e.pointerType === 'touch') lookBack = setTimeout(emblemsLook, 1400, null); // בטלפון אין עכבר: אחרי נגיעה חוזרים למנוחה
+  }
+  document.addEventListener('pointermove', onPoint, { passive: true });
+  document.addEventListener('pointerdown', onPoint, { passive: true });
+  document.documentElement.addEventListener('mouseleave', function () { if (screen === 'author') emblemsLook(null); });
+
+  let authorText = null; // null = לא נטען, 'loading', 'error', או רשימת קטעים (כל קטע = רשימת שורות)
+  let mustache = false;
+  function parseAuthor(text) {
+    return text.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n\s*\r?\n/).map(function (part) {
+      return part.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+    }).filter(function (part) { return part.length; });
+  }
+  function drawAuthor(root) {
+    const wrap = el('div', 'screen author');
+    wrap.appendChild(bar('תיקים', 'cases', 'קודקוד ' + VERSION));
+    if (authorText === null) {
+      authorText = 'loading';
+      fetch('content/author.md', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.text(); })
+        .then(function (t) { authorText = parseAuthor(t); }, function () { authorText = 'error'; })
+        .then(function () { if (screen === 'author') draw(); });
+    }
+    if (!Array.isArray(authorText)) {
+      wrap.appendChild(el('div', 'sub', authorText === 'error' ? 'לא הצלחנו לטעון. נסו שוב כשיש חיבור.' : 'טוען...'));
+      if (authorText === 'error') authorText = null;
+      root.appendChild(wrap);
+      return;
+    }
+    const frame = el('div', 'author-frame');
+    const emblems = el('div', 'emblems');
+    EMBLEMS.forEach(function (e) {
+      const box = el('div', 'emblem'), im = el('img');
+      box.style.setProperty('--glow', e[2]);
+      im.src = 'icons/author/' + e[0] + '.svg'; im.alt = e[1];
+      box.dataset.name = e[0];
+      box.appendChild(im);
+      const eye = EYES[e[0]];
+      if (eye) [eye.x, 200 - eye.x].forEach(function (x, i) {
+        const p = el('i', 'pupil' + (!eye.dark ? ' pupil-ink' : i ? ' pupil-dark' : ''));
+        p.style.left = (x - eye.r) / 2 + '%'; p.style.top = (eye.y - eye.r) / 2.4 + '%'; p.style.width = eye.r + '%';
+        box.appendChild(p);
+      });
+      let last = 0;
+      box.addEventListener('click', function () { // לחיצה: הבזק בצבע של הסמל. שתי לחיצות: התמונה בגדול (Maul 22.12)
+        const now = Date.now(), twice = now - last < 450; // לא dblclick: בטלפון הוא לא אמין
+        last = twice ? 0 : now;
+        if (twice) { openPicture(e); return; }
+        S.ui('click');
+        box.classList.remove('flare'); void box.offsetWidth; box.classList.add('flare');
+      });
+      box.addEventListener('animationend', function (ev) { if (ev.target === box) box.classList.remove('flare'); });
+      emblems.appendChild(box);
+    });
+    // שתי הגרסאות נטענות יחד ומונחות זו על זו, כדי שההחלפה תהיה מיידית
+    const pic = btn('author-pic' + (mustache ? ' on' : ''), '', function () { mustache = !mustache; pic.classList.toggle('on', mustache); });
+    pic.setAttribute('aria-label', 'ציור: דמות מקל מצדיעה, ולידה קלוד הקטן מצדיע גם');
+    ['drawing', 'drawing-mustache'].forEach(function (n) { const im = el('img'); im.src = 'icons/author/' + n + '.webp'; im.alt = ''; pic.appendChild(im); });
+    const text = el('div', 'author-text');
+    authorText.forEach(function (part) {
+      const sec = el('div', 'author-part');
+      part.forEach(function (l) {
+        const h = l.match(/^##\s+(.+)$/);
+        if (h) frame.appendChild(el('h2', null, h[1]));
+        else sec.appendChild(el('p', null, l));
+      });
+      if (sec.childNodes.length) text.appendChild(sec);
+    });
+    frame.append(pic, text, emblems);
+    wrap.appendChild(frame);
     root.appendChild(wrap);
   }
 
@@ -2028,6 +2165,7 @@
     else if (screen === 'welcome') drawWelcome(appEl);
     else if (screen === 'wiki') drawWiki(appEl);
     else if (screen === 'changes') drawChanges(appEl);
+    else if (screen === 'author') drawAuthor(appEl);
     drawNav();
 
     appEl.querySelectorAll('[data-scroll]').forEach(function (n) {
@@ -2069,6 +2207,14 @@
   document.addEventListener('pointerdown', function () { S.unlock(); }, true);
   document.addEventListener('keydown', function () { S.unlock(); }, true);
 
+  // קישור ישיר: ‎/#author. מנקים את הכתובת, כדי שרענון אחרי שיצאו מהעמוד לא יחזיר אליו ושאפשר יהיה ללחוץ שוב
+  function authorHash() {
+    if (location.hash !== '#author') return false;
+    history.replaceState(null, '', location.pathname + location.search);
+    return true;
+  }
+  window.addEventListener('hashchange', function () { if (scn && authorHash()) go('author'); });
+
   let scenarios = [];
 
   Promise.all([getJson('scenarios/index.json'), getJson('data/dictionary.json')]).then(function (res) {
@@ -2084,6 +2230,7 @@
   }).then(function () {
     if (location.hash === '#radio') { startSession(); screen = 'radio'; pump(); } // קיצור דרך לפיתוח
     else if (location.hash === '#wiki') { screen = 'wiki'; }
+    else if (authorHash()) { screen = 'author'; }
     else if (!store.get('kodkod.welcomed', false)) { screen = 'welcome'; } // כניסה ראשונה
     draw();
   }).catch(function (e) {
