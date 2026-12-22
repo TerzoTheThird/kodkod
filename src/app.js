@@ -5,8 +5,8 @@
   'use strict';
   const K = window.KodKod;
   const S = window.KodKodSound;
-  const VERSION = '1.85'; // מעלים כשמעדכנים את האתר עם שינוי שהשחקן רואה
-  const BUILD = '22.12.26 · 686b628+'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
+  const VERSION = '1.86'; // מעלים כשמעדכנים את האתר עם שינוי שהשחקן רואה
+  const BUILD = '22.12.26 · 254a691+'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
   const DEV = /[?&]dev=1/.test(location.search);
   const FAST = /[?&]fast=1/.test(location.search);
   const appEl = document.getElementById('app');
@@ -1078,34 +1078,36 @@
     tickHud();
   }
 
+  // הלוגו של וורמיליון, עם הכיתוב שזז. האנימציה בתוך הקובץ, אותו קובץ כמו בעמוד השער (logo/).
+  // אותו אלמנט חוזר בכל ציור, כדי שהתנועה לא תתחיל מחדש.
+  let logoImg = null;
+  function homeLogo() {
+    if (!logoImg) { logoImg = el('img', 'home-logo'); logoImg.src = 'icons/logo-animated.svg'; logoImg.alt = 'Project Vermilion'; }
+    return logoImg;
+  }
+
   function drawCases(root) {
     const enter = drawnScreen !== 'cases';
     const anim = enter ? (booted ? ' home-in' : ' home-in home-boot') : '';
     if (enter) booted = true;
-    // החלק העליון: מפה ברקע (רשת, טבעות, כוונת, קו גובה) שנמשכת מאחורי הכותרת ועד הכרטיס, כמו בעיצוב
+    // החלק העליון: מפה ברקע (רשת, קו גובה) שנמשכת מאחורי הכותרת ועד הכרטיס, כמו בעיצוב
     drawHud(root);
     const top = el('div', 'cases-top' + anim);
     top.appendChild(el('div', 'scan')); // קווי סריקה של צג ישן, ופס בהיר שעובר לאט מלמעלה למטה
     const map = svg(
-      '<g stroke="#16241b" stroke-width="2"><path d="M20 0v460M120 0v460M320 0v460M0 60h420M0 160h420M0 360h420"/></g>' +
-      '<circle cx="200" cy="70" r="140" stroke="#1f3328" stroke-width="3"/>' +
-      '<circle cx="200" cy="68" r="90" stroke="#1f3328" stroke-width="2.5"/>' +
-      '<circle cx="196" cy="60" r="46" stroke="#24402f" stroke-width="2"/>' +
-      '<circle class="spin" cx="196" cy="60" r="33" stroke="#7de3a1" stroke-width="3" stroke-dasharray="10 8"/>' +
-      '<circle class="dot" cx="196" cy="60" r="7" fill="#7de3a1" stroke="none"/>' +
-      '<path d="M196 8v34M196 78v34M144 60h34M214 60h34" stroke="#7de3a1" stroke-width="3"/>' +
-      '<path d="M0 258c30-12 60-16 90-8c40 12 70 60 130 85c60 22 130 35 200 57" stroke="#1f3328" stroke-width="3"/>',
+      '<g stroke="#231a16" stroke-width="2"><path d="M20 0v460M120 0v460M320 0v460M0 60h420M0 160h420M0 360h420"/></g>' +
+      '<path d="M0 258c30-12 60-16 90-8c40 12 70 60 130 85c60 22 130 35 200 57" stroke="#3a2720" stroke-width="3"/>',
       '0 0 420 460');
     map.setAttribute('class', 'map map-narrow');
     map.setAttribute('aria-hidden', 'true');
     top.appendChild(map);
 
-    // מסך רחב (style.css): שתי שכבות. רשת וקווי גובה על כל רוחב המסך, וכוונת גדולה צמודה לכותרת.
+    // מסך רחב (style.css): שתי שכבות. רשת וקווי גובה על כל רוחב המסך.
     const grid = svg(
-      '<g stroke="#16241b" stroke-width="1.5" vector-effect="non-scaling-stroke">' +
+      '<g stroke="#231a16" stroke-width="1.5" vector-effect="non-scaling-stroke">' +
       '<path vector-effect="non-scaling-stroke" d="M60 0v440M260 0v440M460 0v440M760 0v440M1000 0v440M1200 0v440M1400 0v440M0 60h1600M0 160h1600M0 360h1600"/></g>' +
-      '<path vector-effect="non-scaling-stroke" d="M0 300C200 250 330 250 470 320S800 420 1000 380S1350 290 1600 330" stroke="#1f3328" stroke-width="2.5"/>' +
-      '<path vector-effect="non-scaling-stroke" d="M0 385C260 335 420 365 600 400S1000 440 1200 420S1500 380 1600 400" stroke="#18281e" stroke-width="2"/>',
+      '<path vector-effect="non-scaling-stroke" d="M0 300C200 250 330 250 470 320S800 420 1000 380S1350 290 1600 330" stroke="#3a2720" stroke-width="2.5"/>' +
+      '<path vector-effect="non-scaling-stroke" d="M0 385C260 335 420 365 600 400S1000 440 1200 420S1500 380 1600 400" stroke="#231a16" stroke-width="2"/>',
       '0 0 1600 440');
     grid.setAttribute('class', 'map map-grid');
     grid.setAttribute('preserveAspectRatio', 'none');
@@ -1113,21 +1115,10 @@
     top.appendChild(grid);
 
     const inner = el('div', 'cases-inner');
-    const rings = svg(
-      '<circle cx="180" cy="180" r="170" stroke="#1f3328" stroke-width="3"/>' +
-      '<circle cx="180" cy="180" r="110" stroke="#1f3328" stroke-width="2.5"/>' +
-      '<circle cx="180" cy="180" r="56" stroke="#24402f" stroke-width="2"/>' +
-      '<circle class="spin" cx="180" cy="180" r="40" stroke="#7de3a1" stroke-width="3" stroke-dasharray="12 9"/>' +
-      '<circle class="dot" cx="180" cy="180" r="8" fill="#7de3a1" stroke="none"/>' +
-      '<path d="M180 118v40M180 202v40M118 180h40M202 180h40" stroke="#7de3a1" stroke-width="3"/>',
-      '0 0 360 360');
-    rings.setAttribute('class', 'map map-rings');
-    rings.setAttribute('aria-hidden', 'true');
-
     const hero = el('div', 'hero');
     const motto = el('div', 'motto');
     motto.appendChild(el('span', null, 'AUT VIAM INVENIAM AUT FACIAM'));
-    hero.append(el('h1', null, 'קודקוד'), motto, rings); // הכוונת הגדולה (מחשב) צמודה לכותרת משמאל, לא עליה
+    hero.append(el('h1', null, 'קודקוד'), motto, homeLogo()); // הלוגו משמאל לכותרת, במקום הכוונת (Maul 22.12)
     inner.appendChild(hero);
 
     const help = el('div', 'help-row');

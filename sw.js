@@ -3,7 +3,7 @@
  * רשת קודם: כשיש חיבור תמיד מקבלים את הגרסה החדשה, והעותק מתעדכן. בלי חיבור, העותק.
  * כשמשנים את רשימת הקבצים כאן, מעלים את מספר הגרסה ב-CACHE.
  */
-const CACHE = 'kodkod-v15';
+const CACHE = 'kodkod-v16';
 
 const CORE = [
   './', 'index.html', 'manifest.webmanifest',
@@ -12,7 +12,7 @@ const CORE = [
   'icons/author/vader.svg', 'icons/author/maul.svg', 'icons/author/papa2.svg', 'icons/author/papa3.svg', 'icons/author/doom.svg', 'icons/author/punisher.svg', 'icons/author/truth.svg', 'icons/author/drawing.webp', 'icons/author/drawing-mustache.webp',
   'scenarios/index.json', 'wiki/index.json',
   'sounds/static.mp3', 'sounds/squelch.mp3',
-  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'
+  'icons/icon.svg', 'icons/logo-animated.svg', 'icons/icon-192.png', 'icons/icon-512.png'
 ];
 
 // בנוסף לקבצים הקבועים: כל התרחישים הארוזים וכל התמונות של הוויקי
