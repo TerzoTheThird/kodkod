@@ -5,8 +5,8 @@
   'use strict';
   const K = window.KodKod;
   const S = window.KodKodSound;
-  const VERSION = '1.86'; // מעלים כשמעדכנים את האתר עם שינוי שהשחקן רואה
-  const BUILD = '22.12.26 · 254a691+'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
+  const VERSION = '1.87'; // מעלים כשמעדכנים את האתר עם שינוי שהשחקן רואה
+  const BUILD = '25.12.26 · 6460fb4+'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
   const DEV = /[?&]dev=1/.test(location.search);
   const FAST = /[?&]fast=1/.test(location.search);
   const appEl = document.getElementById('app');
@@ -15,7 +15,7 @@
   let scn, session, screen = 'cases';
   let chips = [];
   let tab = 'procedure';
-  let sheet = null; // 'card' | 'notes' | 'help' | null
+  let sheet = null; // 'card' | 'notes' | 'map' | 'help' | null
   let helpOpen = []; // בעזרה: אילו ספוילרים פתוחים (מפתח מ-helpFor, משתנה בכל תשדורת)
   let recording = false, lastParse = null, savedNow = false;
   let voiceMsg = '', netMsg = ''; // דיבור: מה קורה עכשיו, או למה זה לא עבד
@@ -60,12 +60,14 @@
 
   const store = {
     get: function (k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+    set: function (k, v) {
+      if (k === RECALL_KEY) mirrorState(v); // ההתראה היומית קוראת את ההתקדמות משם
+      try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; }
+    },
     journal: function () { return store.get('kodkod.journal', []); }
   };
 
   function go(s) { screen = s; sheet = null; draw(); window.scrollTo(0, 0); }
-  const go_ = go; // בתוך teaser יש משתנה בשם go (הקישור)
 
   /* ---------- חשיפה וספוילרים ----------
    * תרחיש נחשף כשהשחקן מגיע למסך החשיפה. עד אז, דפי ויקי שהתרחיש מסמן כספוילר (spoilerPages)
@@ -84,7 +86,30 @@
     return scenarios.some(function (s) { return (s.spoilerPages || []).indexOf(path) !== -1 && !revealed(s.id); });
   }
 
+  // ערך נעול שהשם שלו הוא הקרב עצמו ("חץ שחור"): גם השם מוסתר, בכל מקום, עד שמשחקים או פותחים בכל זאת (25.12).
+  // "מלחמת..." נשאר גלוי: מלחמה שלמה לא מגלה איזה קרב מחכה בתיק.
+  function nameHidden(p) { return spoilerLocked(p.path) && !/^מלחמת\s/.test(p.title); }
+  function shownTitle(p) { return nameHidden(p) ? 'ערך נעול' : p.title; }
+  function reportPage() { const p = wiki && wiki.byPath && wiki.byPath.get(wikiPage); return p && nameHidden(p) ? shownTitle(p) : wikiPage; } // גם הדיווח מוצג לשחקן
+
   /* ---------- ניווט תחתון ---------- */
+
+  // מסך הבית = עמוד השער (gateway/), בשורש האתר, מחוץ לקודקוד. במחשב של הפיתוח הוא יושב ב-/gateway/
+  const HOME = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? '/gateway/' : '/';
+  let homeSure = 0; // יש קרב שלא נשמר ביומן: הקרב חי רק בדף הזה, אז לחיצה שנייה מאשרת יציאה
+  function goHome() {
+    S.ui('click');
+    if (session && !savedNow && !homeSure) {
+      homeSure = setTimeout(function () { homeSure = 0; drawNav(); }, 3500);
+      drawNav();
+      return;
+    }
+    clearTimeout(homeSure); homeSure = 0;
+    location.href = HOME;
+  }
+  // השער לא נשמר לשימוש בלי אינטרנט, אז בלי חיבור הכפתור כבוי
+  window.addEventListener('online', drawNav);
+  window.addEventListener('offline', drawNav);
 
   function drawNav() {
     const show = screen === 'cases' || screen === 'journal' || screen === 'wiki';
@@ -97,7 +122,11 @@
     b3.prepend(svg('<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M9 7h6M9 11h6"/>'));
     const b2 = btn(screen === 'journal' ? 'on' : '', 'יומן מפקד', function () { S.ui('click'); go('journal'); });
     b2.prepend(svg('<path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7"/>'));
-    navEl.append(b1, b3, b2);
+    const b0 = btn(homeSure ? 'sure' : '', homeSure ? 'למחוק קרב?' : 'מסך הבית', goHome);
+    b0.prepend(svg('<path d="M3 11l9-8 9 8"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-6h4v6"/>'));
+    b0.disabled = navigator.onLine === false;
+    if (b0.disabled) b0.title = 'מסך הבית צריך אינטרנט';
+    navEl.append(b0, b1, b3, b2);
   }
 
   /* ---------- פעם ראשונה ---------- */
@@ -142,6 +171,9 @@
   const L = window.KodKodLeaders;
   let leaders = null;          // ציר הנהגה: נתונים מ-content/leaders.md, ושאלות שנבנו מהם (21.12)
   let leadersTab = 'time';
+  const N = window.KodKodNotify;
+  let wikiReady = false;       // הוויקי וכל השאלות נטענו
+  let dailyAsk = null;         // לחצו על ההתראה היומית: מזהה השאלה שהופיעה בה (או '' אם לא הייתה)
 
   function openWiki(path, anchor) {
     review = null;
@@ -174,8 +206,11 @@
       const data = L.parse(md);
       if (DEV) L.check(data).forEach(function (x) { console.warn('leaders.md:', x); });
       leaders = { data: data, qs: L.questions(data) };
+    }).catch(function () { if (wiki === 'loading') wiki = 'error'; }).then(function () {
+      wikiReady = wiki !== 'error';
+      mirrorQuestions();
       if (screen === 'wiki') draw();
-    }).catch(function () { if (wiki === 'loading') wiki = 'error'; if (screen === 'wiki') draw(); });
+    });
   }
 
   /* עיצוב "חי" של Vermilion (13.12): בית עם כותרת, נתונים וחזרה יומית; תיקיות כאריחים;
@@ -217,7 +252,7 @@
     r.unshift(path); store.set(RECENT_KEY, r.slice(0, 8));
   }
   const byHe = function (a, b) { return a.localeCompare(b, 'he', { numeric: true }); };
-  const byTitle = function (a, b) { return byHe(a.title, b.title); };
+  const byTitle = function (a, b) { return byHe(shownTitle(a), shownTitle(b)); };
   function folderNode(path) {
     let node = W.tree(wiki);
     String(path).split('/').filter(Boolean).forEach(function (seg) { node = node && node.folders[seg]; });
@@ -244,12 +279,18 @@
       wrap.appendChild(el('p', 'muted', 'לא הצלחתי לטעון את Vermilion. (בפיתוח: python tools/build.py)'));
       root.appendChild(wrap); return;
     }
+    if (dailyAsk !== null) {
+      if (!wikiReady) { wrap.appendChild(el('p', 'muted', 'טוען את השאלה…')); root.appendChild(wrap); return; }
+      startReview(dailyAsk); dailyAsk = null;
+    }
     if (review) drawReview(wrap);
     else if (wikiPage === 'practice') drawPractice(wrap);
     else if (wikiPage === 'leaders') drawLeaders(wrap);
+    else if (wikiPage === 'notify') drawNotify(wrap);
     else if (wikiPage && wikiPage.indexOf('dir:') === 0) drawWikiFolder(wrap, wikiPage.slice(4));
     else if (wikiPage) drawWikiPage(wrap);
     else drawWikiHome(wrap);
+    wrap.appendChild(reportLink());
     root.appendChild(wrap);
   }
 
@@ -257,7 +298,7 @@
   function pageButton(p, snippet, locked) {
     const b = btn('wiki-item' + (readMap()[p.path] ? ' read' : ''), null, function () { openWiki(p.path); });
     const m = meta().get(p.path);
-    b.appendChild(el('span', 'wiki-title', p.title + (locked ? ' (נעול)' : '')));
+    b.appendChild(el('span', 'wiki-title', shownTitle(p) + (locked && !nameHidden(p) ? ' (נעול)' : '')));
     const s = snippet != null ? snippet : (locked ? 'ספוילר לתיק שעוד לא שיחקת.' : m.snip);
     if (s) b.appendChild(el('span', 'wiki-snippet', s));
     const foot = el('span', 'wiki-foot');
@@ -314,7 +355,8 @@
     wrap.appendChild(sw);
 
     if (W.norm(wikiQuery).length >= 2) {
-      const res = W.search(wiki, wikiQuery, function (p) { return spoilerLocked(p.path); });
+      const res = W.search(wiki, wikiQuery, function (p) { return spoilerLocked(p.path); })
+        .filter(function (r) { return !nameHidden(r.page); }); // חיפוש השם לא מגלה שיש ערך כזה
       wrap.appendChild(el('div', 'vm-label', res.length ? res.length + ' תוצאות' : 'לא נמצא כלום'));
       const list = el('div', 'wiki-cards');
       res.slice(0, 40).forEach(function (r) { list.appendChild(pageButton(r.page, r.snippet || null, r.locked)); });
@@ -329,7 +371,7 @@
     const last = recent[0];
     if (last) {
       const c = btn('panel vm-action', null, function () { openWiki(last.path); });
-      c.append(el('h3', null, read[last.path] ? 'קראת לאחרונה' : 'להמשיך לקרוא'), el('div', 'vm-action-title', last.title),
+      c.append(el('h3', null, read[last.path] ? 'קראת לאחרונה' : 'להמשיך לקרוא'), el('div', 'vm-action-title', shownTitle(last)),
         el('span', 'muted small', W.displayFolder(last.folder).join(' › ')));
       row.appendChild(c);
     }
@@ -362,7 +404,7 @@
       const tile = btn('vm-folder tint-' + tt.tint, null, function () { openWiki('dir:' + name); });
       const subs = Object.keys(root.folders[name].folders).sort(byHe);
       tile.append(el('span', 'vm-code', tt.code), el('span', 'vm-fname', name),
-        el('span', 'vm-fsub', subs.length ? subs.slice(0, 3).join(' · ') + (subs.length > 3 ? ' …' : '') : all.slice(0, 3).map(function (p) { return p.title; }).join(' · ')));
+        el('span', 'vm-fsub', subs.length ? subs.slice(0, 3).join(' · ') + (subs.length > 3 ? ' …' : '') : all.slice(0, 3).map(shownTitle).join(' · ')));
       const pr = el('span', 'vm-fprog'); const pf = el('i');
       pf.style.width = Math.round(100 * done / all.length) + '%';
       pr.appendChild(pf);
@@ -459,7 +501,7 @@
     });
     const tt = tintOf(segs[0] || '');
     const head = el('header', 'vm-phead tint-' + tt.tint);
-    head.append(crumbs, el('h2', null, p.title));
+    head.append(crumbs, el('h2', null, shownTitle(p)));
     wrap.appendChild(head);
 
     if (spoilerLocked(p.path)) {
@@ -468,7 +510,7 @@
       box.appendChild(el('p', null, 'הדף הזה חושף קרב מתיק שעוד לא שיחקת. מומלץ לשחק קודם.'));
       box.appendChild(btn('btn ghost', 'לפתוח בכל זאת', function () {
         const open = store.get('kodkod.spoilerOpen', []);
-        open.push(p.path); store.set('kodkod.spoilerOpen', open); draw();
+        open.push(p.path); store.set('kodkod.spoilerOpen', open); mirrorQuestions(); draw();
       }));
       wrap.appendChild(box);
       return;
@@ -544,12 +586,12 @@
     const nav = el('div', 'vm-next');
     if (i > 0) {
       const b = btn('vm-sib', null, function () { openWiki(sib[i - 1].path); });
-      b.append(el('span', 'muted small', '› הקודם'), el('span', null, sib[i - 1].title));
+      b.append(el('span', 'muted small', '› הקודם'), el('span', null, shownTitle(sib[i - 1])));
       nav.appendChild(b);
     } else nav.appendChild(el('span'));
     if (i < sib.length - 1) {
       const b = btn('vm-sib next', null, function () { openWiki(sib[i + 1].path); });
-      b.append(el('span', 'muted small', 'הבא ‹'), el('span', null, sib[i + 1].title));
+      b.append(el('span', 'muted small', 'הבא ‹'), el('span', null, shownTitle(sib[i + 1])));
       nav.appendChild(b);
     }
     wrap.appendChild(nav);
@@ -664,11 +706,7 @@
       box.appendChild(el('h3', null, 'חזרה יומית'));
       box.appendChild(el('span', 'big', String(due.length)));
       box.appendChild(el('p', null, due.length === 1 ? 'שאלה אחת מחכה לך, ממה שקראת ותרגלת.' : 'שאלות מחכות לך, ממה שקראת ותרגלת.'));
-      box.appendChild(btn('btn small', 'להתחיל', function () {
-        const byId = {}; qs.forEach(function (q) { byId[q.id] = q; });
-        review = { queue: due.map(function (id) { return byId[id]; }), i: 0, shown: false, first: {}, again: {} };
-        draw(); window.scrollTo(0, 0);
-      }));
+      box.appendChild(btn('btn small', 'להתחיל', function () { startReview(); draw(); window.scrollTo(0, 0); }));
     } else {
       box.appendChild(el('h3', null, 'חזרה יומית'));
       const n = R.nextIn(st, ids, day);
@@ -678,6 +716,143 @@
         box.appendChild(el('p', 'muted small', 'אין חזרה היום. ' + (n <= 1 ? 'החזרה הבאה מחר.' : 'החזרה הבאה בעוד ' + n + ' ימים.')));
       }
     }
+    if (N.SERVER || DEV) {
+      const d = daily();
+      box.appendChild(btn('daily-link', d ? 'התראה כל יום ב-' + hourText(d.hour) + ' ›' : 'לקבל שאלה בהתראה כל יום ›', function () { dailyMsg = ''; openWiki('notify'); }));
+    }
+    wrap.appendChild(box);
+  }
+
+  // פותח את החזרה של היום. firstId = השאלה שהופיעה בהתראה: היא ראשונה, גם אם היא אקראית ולא מחכה היום
+  function startReview(firstId) {
+    const byId = {};
+    allQuestions().concat(leaderQs()).forEach(function (q) { byId[q.id] = q; });
+    const ids = R.dueToday(store.get(RECALL_KEY, {}), Object.keys(byId), R.today()).filter(function (id) { return id !== firstId; });
+    if (byId[firstId]) ids.unshift(firstId);
+    review = ids.length ? { queue: ids.map(function (id) { return byId[id]; }), i: 0, shown: false, first: {}, again: {} } : null;
+  }
+
+  /* ---------- התראה יומית (23.12, Maul) ----------
+   * src/notify.js (בחירת השאלה וההרשמה), sw.js (מציג את ההתראה), notify-server/ (שולח בשעה שנבחרה).
+   * ההגדרה במכשיר: kodkod.daily = { hour, tz, endpoint, at }. אין = כבוי. */
+
+  const DAILY_KEY = 'kodkod.daily';
+  let dailyMsg = '', dailyBusy = false;
+  function daily() { return store.get(DAILY_KEY, null); }
+  function hourText(h) { return pad(h) + ':00'; }
+  function quiet() { /* בלי העותק: ההתראה תציג נוסח כללי */ }
+  function mirrorState(st) { if (daily()) N.put('state', st).catch(quiet); }
+  function mirrorQuestions() {
+    if (!wikiReady || DEV || !daily()) return;
+    // "סדר לפי הסדר" לא מתאים להתראה: צריך לראות את השמות
+    const qs = allQuestions().concat(leaderQs()).filter(function (q) { return q.kind !== 'order'; });
+    N.put('questions', qs.map(function (q) { return { id: q.id, q: N.text(q.q) }; })).catch(quiet);
+    mirrorState(store.get(RECALL_KEY, {}));
+  }
+
+  // 'ok' | 'install' (אייפון: רק מהאפליקציה במסך הבית) | 'none' (הדפדפן לא תומך) | 'blocked'
+  function dailySupport() {
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    const installed = navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+    if (ios && !installed) return 'install';
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window) || !window.indexedDB) return 'none';
+    return Notification.permission === 'denied' ? 'blocked' : 'ok';
+  }
+  function swReady() {
+    return Promise.race([navigator.serviceWorker.ready, new Promise(function (ok, no) { setTimeout(function () { no(new Error('sw')); }, 10000); })]);
+  }
+  function dailyDo(p, done) {
+    dailyBusy = true; dailyMsg = ''; draw();
+    p.then(function () { dailyMsg = done; }, function (e) {
+      if (window.console) console.warn('daily', e);
+      dailyMsg = e.message === 'denied' ? 'לא התקבל אישור להתראות, אז לא הופעל כלום.'
+        : e.status === 429 ? 'אפשר לשלוח ניסיון פעם בדקה. חכה רגע ונסה שוב.'
+        : e.where === 'server' && !navigator.onLine ? 'אין חיבור לאינטרנט. התחבר ונסה שוב.'
+        : e.where === 'server' ? 'לא הצלחתי להגיע לשרת ההתראות. ייתכן שסינון תוכן ברשת הזאת חוסם אותו. נסה מרשת אחרת.'
+        : e.where === 'push' ? 'הדפדפן לא הצליח להירשם להתראות. נסה שוב, או בדפדפן אחר.'
+        : 'השרת ענה בשגיאה (' + (e.status || e.message) + '). נסה שוב עוד מעט.';
+    }).then(function () { dailyBusy = false; if (screen === 'wiki') draw(); });
+  }
+  function dailyOn(hour) {
+    // בקשת האישור חייבת להיות הדבר הראשון אחרי הלחיצה (אייפון)
+    return Promise.resolve(Notification.requestPermission()).then(function (p) {
+      if (p !== 'granted') throw new Error('denied');
+      return swReady();
+    }).then(function (reg) { return N.register(reg, hour, (daily() || {}).endpoint); })
+      .then(function (s) { store.set(DAILY_KEY, s); mirrorQuestions(); });
+  }
+  function dailyOff() {
+    const d = daily();
+    store.set(DAILY_KEY, null);
+    // ביטול במכשיר קודם: גם אם השרת לא זמין לא יגיעו עוד התראות, והוא ימחק את הכתובת כשינסה לשלוח
+    return swReady().then(function (reg) { return reg.pushManager.getSubscription(); })
+      .then(function (sub) { return sub && sub.unsubscribe(); })
+      .then(function () { return N.api('/unsubscribe', { endpoint: d.endpoint }).catch(quiet); });
+  }
+  // בכל כניסה: אם הדפדפן החליף את הכתובת, או שהקורא עבר אזור זמן, מעדכנים את השרת
+  function dailySync() {
+    const d = daily();
+    if (!d || !N.SERVER || dailySupport() !== 'ok' || Notification.permission !== 'granted') return;
+    swReady().then(function (reg) {
+      return reg.pushManager.getSubscription().then(function (sub) {
+        if (sub && sub.endpoint === d.endpoint && d.tz === N.zone() && Date.now() - d.at < 7 * 86400000) return;
+        return N.register(reg, d.hour, d.endpoint).then(function (s) { if (daily()) store.set(DAILY_KEY, s); });
+      });
+    }).catch(quiet);
+  }
+  // לחיצה על ההתראה נרשמת ע"י sw.js. קוראים אותה בכניסה, בחזרה לחלון, וכשה-sw מודיע
+  function dailyTap() {
+    if (!window.indexedDB || !('serviceWorker' in navigator)) return Promise.resolve(false);
+    return N.take('tap').then(function (t) {
+      if (!t || Date.now() - t.at > 120000) return false;
+      review = null; wikiStack = []; wikiPage = null; wikiAnchor = null; dailyAsk = t.id || '';
+      return true;
+    }).catch(function () { return false; });
+  }
+
+  function drawNotify(wrap) {
+    wrap.appendChild(wikiBar());
+    const head = el('header', 'vm-fhead tint-amber');
+    head.append(el('span', 'vm-code', 'תזכורת'), el('h2', null, 'שאלה יומית בהתראה'),
+      el('div', 'sub', 'פעם ביום, בשעה שתבחר, תגיע שאלה אחת מהחזרה היומית שלך. לחיצה עליה פותחת את החזרה.'));
+    if (dailyMsg || dailyBusy) head.style.animation = 'none'; // לא להבהב אחרי כל לחיצה
+    wrap.appendChild(head);
+    const box = el('section', 'panel daily'), can = dailySupport(), d = daily();
+    if (can === 'install') {
+      box.append(el('h3', null, 'באייפון צריך קודם להתקין'), el('p', null, 'אפל מרשה התראות רק לאתר שנמצא במסך הבית:'));
+      const ol = el('ol');
+      ['לחץ על כפתור השיתוף של הדפדפן (ריבוע עם חץ למעלה).', 'בחר "הוסף למסך הבית".', 'פתח את קודקוד מהאייקון החדש, ובבית של Vermilion הפעל את ההתראה.']
+        .forEach(function (x) { ol.appendChild(el('li', null, x)); });
+      box.append(ol, el('p', 'muted small', 'שים לב: ההתקדמות שצברת בדפדפן לא עוברת לאפליקציה המותקנת. צריך iOS 16.4 ומעלה.'));
+      wrap.appendChild(box); return;
+    }
+    if (can === 'none') {
+      box.appendChild(el('p', null, 'הדפדפן הזה לא תומך בהתראות. אם פתחת את קודקוד מתוך אפליקציה אחרת, כמו וואטסאפ, פתח אותו ב-Chrome.'));
+      wrap.appendChild(box); return;
+    }
+    if (can === 'blocked') {
+      box.append(el('h3', null, 'ההתראות חסומות'), el('p', null, 'חסמת התראות מקודקוד בעבר. אפשר לפתוח אותן בהגדרות של המכשיר או של הדפדפן, תחת "התראות", ואז לחזור לכאן.'));
+      wrap.appendChild(box); return;
+    }
+    const lab = el('label', 'daily-hour', 'באיזו שעה?');
+    const sel = el('select');
+    for (let h = 0; h < 24; h++) { const o = el('option', null, hourText(h)); o.value = h; sel.appendChild(o); }
+    sel.value = d ? d.hour : 20;
+    sel.disabled = dailyBusy;
+    lab.appendChild(sel);
+    box.appendChild(lab);
+    const row = el('div', 'recall-grade');
+    const add = function (cls, text, fn) { const b = btn(cls, text, fn); b.disabled = dailyBusy; row.appendChild(b); };
+    if (d) {
+      sel.addEventListener('change', function () { const h = Number(sel.value); dailyDo(dailyOn(h), 'עודכן: כל יום ב-' + hourText(h) + '.'); });
+      add('btn small', 'שלח לי אחת עכשיו', function () { dailyDo(N.api('/test', { endpoint: d.endpoint }), 'נשלחה. היא אמורה להגיע תוך כמה שניות.'); });
+      add('btn ghost small', 'לכבות', function () { dailyDo(dailyOff(), 'כבוי. לא יגיעו עוד התראות.'); });
+    } else {
+      add('btn small', dailyBusy ? 'רגע…' : 'להפעיל', function () { const h = Number(sel.value); dailyDo(dailyOn(h), 'מופעל. השאלה הבאה ב-' + hourText(h) + '.'); });
+    }
+    box.appendChild(row);
+    const msg = el('p', 'daily-msg', dailyMsg); msg.setAttribute('role', 'status');
+    box.append(msg, el('p', 'muted small', 'השרת שומר רק את כתובת ההתראות של המכשיר, השעה ואזור הזמן. השאלה נבחרת אצלך במכשיר, ומה שלמדת לא נשלח לשום מקום.'));
     wrap.appendChild(box);
   }
 
@@ -793,7 +968,8 @@
         const st = store.get(RECALL_KEY, {}), day = R.today(), c = st[q.id];
         // בתרגול חופשי: "לא ידעתי" = חוזר מחר. "ידעתי" משנה את התזמון רק אם השאלה ממילא הגיעה לחזרה,
         // או שזו הפעם הראשונה (אז היא נכנסת לחזרה היומית). תרגול מוקדם לא מקפיץ שאלה ל-75 יום.
-        if (!r.practice || !knew || !c || c.due <= day) R.grade(st, q.id, knew, day, r.practice && !c);
+        // כך גם שאלה אקראית מההתראה היומית, שעוד לא הגיע זמנה.
+        if (!knew || !c || c.due <= day) R.grade(st, q.id, knew, day, !c);
         else c.n = (c.n || 0) + 1;
         store.set(RECALL_KEY, st);
       }
@@ -1086,6 +1262,32 @@
     return logoImg;
   }
 
+  // כרטיס של תיק אחד. שם הקרב מופיע רק אחרי שסיימו אותו.
+  function caseCard(x) {
+    const played = revealed(x.id);
+    const c = el('div', 'case');
+    const head = el('div', 'top');
+    head.append(el('span', null, 'תיק ' + (x.number || '01')), el('span', 'badge' + (played ? ' done' : ''), played ? 'שוחק' : 'לא שוחק'));
+    c.append(head, el('div', 'redact'));
+    [['תפקיד', x.seat], ['הקרב', played ? x.reveal.title : 'נחשף בסיום']].forEach(function (kv) {
+      const r = el('div', 'kv'); r.append(el('span', null, kv[0]), el('b', null, kv[1])); c.appendChild(r);
+    });
+    c.appendChild(btn('btn', 'פתח תיק ›', function () { S.ui('open'); openCase(x); go('briefing'); }));
+    return c;
+  }
+
+  // מעבר בין תיקים: קרב שהתחילו בתיק אחד מחכה בזמן שפותחים תיק אחר
+  const parked = {};
+  function openCase(x) {
+    if (x === scn) return;
+    stopTimers();
+    if (session) parked[scn.id] = { session: session, shown: shown, net: net, notes: notes, savedNow: savedNow };
+    scn = x;
+    const p = parked[x.id] || { session: null, shown: 0, net: null, notes: '', savedNow: false };
+    session = p.session; shown = p.shown; net = p.net; notes = p.notes; savedNow = p.savedNow;
+    resetComposer();
+  }
+
   function drawCases(root) {
     const enter = drawnScreen !== 'cases';
     const anim = enter ? (booted ? ' home-in' : ' home-in home-boot') : '';
@@ -1132,63 +1334,64 @@
     top.appendChild(inner);
     root.appendChild(top);
 
-    const played = revealed(scn.id);
-    const c = el('div', 'case');
-    const head = el('div', 'top');
-    head.append(el('span', null, 'תיק ' + (scn.number || '01')), el('span', 'badge' + (played ? ' done' : ''), played ? 'שוחק' : 'לא שוחק'));
-    c.append(head, el('div', 'redact'));
-    [['תפקיד', scn.seat], ['הקרב', played ? scn.reveal.title : 'נחשף בסיום']].forEach(function (kv) {
-      const r = el('div', 'kv'); r.append(el('span', null, kv[0]), el('b', null, kv[1])); c.appendChild(r);
-    });
-    c.appendChild(btn('btn', 'פתח תיק ›', function () { S.ui('open'); go('briefing'); }));
     const list = el('div', 'cases-grid' + anim);
-    const arafel = el('a', 'next soon arafel-link', 'ערפל ›'); // ערפל פתוח (5.12): אגף בתוך קודקוד
-    arafel.href = 'arafel/';
-    list.append(c, el('div', 'next', 'התיק הבא יתווסף כאן'), arafel);
+    scenarios.forEach(function (x) { list.appendChild(caseCard(x)); });
+    list.append(el('div', 'next', 'התיק הבא יתווסף כאן')); // לערפל נכנסים ממסך הבית בלבד (Asper 25.12)
     root.appendChild(list);
     const news = btn('whatsnew', 'מה חדש ›', function () { S.ui('click'); go('changes'); }); // Maul 21.12
-    if (store.get('kodkod.changes.seen', '') !== VERSION) news.appendChild(el('span', 'whatsnew-dot'));
+    if (newsWaiting()) news.appendChild(el('span', 'whatsnew-dot'));
     const links = el('div', 'home-links');
     links.append(news, btn('whatsnew', 'על המחבר(ים) ›', function () { S.ui('click'); go('author'); })); // Maul 22.12
+    const insta = el('a', 'whatsnew', 'אינסטגרם ›'); // Asper 24.12
+    insta.href = 'https://www.instagram.com/theprojectvermilion/'; insta.target = '_blank'; insta.rel = 'noopener';
+    links.appendChild(insta);
     root.appendChild(links);
+    root.appendChild(reportLink());
     root.appendChild(el('div', 'version', 'קודקוד ' + VERSION + ' · ' + BUILD));
-    if (enter && !store.get(TEASER, false)) teaser(anim.indexOf('home-boot') !== -1 ? 2200 : 500);
+    if (enter && newsWaiting()) newsPopup(anim.indexOf('home-boot') !== -1 ? 2200 : 500);
   }
 
-  // הודעה חד פעמית על ערפל (Maul, 4.12): קופצת פעם אחת, נסגרת באיקס, ומשם נשארת רק בכרטיס ברשימת התיקים.
-  // 21.12 (Maul: "לערפל תיתן טיזר של מה יקרה בקרוב"): מפתח חדש, כדי שגם מי שסגר את הקודמת יראה מה מגיע.
-  const TEASER = 'kodkod.teaser.arafel3';
-  function teaser(delay) {
-    if (document.querySelector('.teaser')) return;
-    const box = el('div', 'teaser');
-    box.setAttribute('role', 'dialog');
-    box.setAttribute('aria-label', 'בקרוב');
-    const card = el('div', 'teaser-card');
-    const x = btn('teaser-x', '✕', close);
-    x.setAttribute('aria-label', 'סגור');
-    const flags = el('div', 'teaser-flags');
-    [['icons/arafel/concordia.svg', 'הדגל של קונקורדיה'], ['icons/arafel/marca.svg', 'הדגל של המרקה']].forEach(function (f) {
-      const im = el('img'); im.src = f[0]; im.alt = f[1]; flags.appendChild(im);
-    });
-    const go = el('a', 'teaser-go', 'להיכנס לערפל ›'); go.href = 'arafel/'; // 5.12: ערפל פתוח
-    const more = btn('teaser-more', 'מה עוד בקרוב ›', function () { close(); go_('changes'); });
-    card.append(x, el('div', 'teaser-text', 'ערפל.'), el('div', 'teaser-sub', 'בקרוב'), flags, go, more);
-    box.appendChild(card);
-    box.addEventListener('click', function (e) { if (e.target === box) close(); });
-    function key(e) { if (e.key === 'Escape') close(); }
-    function close() {
-      store.set(TEASER, true);
-      document.removeEventListener('keydown', key);
-      S.ui('click');
-      box.classList.add('out');
-      setTimeout(function () { box.remove(); }, 250);
-    }
-    setTimeout(function () {
-      if (screen !== 'cases' || store.get(TEASER, false)) return;
+  /* "מה חדש" קופץ פעם אחת לכל אדם אחרי כל עדכון (Asper 25.12), רק עם הקטע של הגרסה הנוכחית.
+   * מי שנכנס לאתר בפעם הראשונה לא רואה אותו: הוא לא יודע מה היה קודם (skipNewsForNewcomer).
+   * גרסה בלי קטע ב-changes.md, או טעינה שנכשלה: לא קופץ כלום, וינסה שוב בכניסה הבאה. */
+  const NEWS_SEEN = 'kodkod.changes.seen';
+  function newsWaiting() { return store.get(NEWS_SEEN, '') !== VERSION; }
+  function skipNewsForNewcomer() {
+    if (!store.get('kodkod.welcomed', false) && !store.get(NEWS_SEEN, '')) store.set(NEWS_SEEN, VERSION);
+  }
+  function newsPopup(delay) {
+    const wait = new Promise(function (done) { setTimeout(done, delay); });
+    Promise.all([loadChanges(), wait]).then(function () {
+      const sec = Array.isArray(changes) && changes.find(function (s) { return s.title === VERSION; });
+      if (!sec || screen !== 'cases' || !newsWaiting() || document.querySelector('.news')) return;
+      store.set(NEWS_SEEN, VERSION);
+      document.querySelectorAll('.whatsnew-dot').forEach(function (d) { d.remove(); });
+      const box = el('div', 'news');
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-modal', 'true');
+      box.setAttribute('aria-label', 'מה חדש');
+      const card = el('div', 'news-card');
+      const head = el('div', 'news-head');
+      head.append(el('h2', null, 'מה חדש'), el('span', null, 'גרסה ' + VERSION));
+      const ok = btn('btn', 'הבנתי', close);
+      const all = btn('whatsnew', 'כל העדכונים ›', function () { close(); go('changes'); });
+      card.append(head, changeList(sec), ok, all);
+      box.appendChild(card);
+      box.addEventListener('click', function (e) { if (e.target === box) close(); });
+      function key(e) {
+        if (e.key === 'Escape') close();
+        else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === ok ? all : ok).focus(); } // נשארים בחלון
+      }
+      function close() {
+        document.removeEventListener('keydown', key);
+        S.ui('click');
+        box.classList.add('out');
+        setTimeout(function () { box.remove(); }, 250);
+      }
       document.body.appendChild(box);
       document.addEventListener('keydown', key);
-      x.focus();
-    }, delay);
+      ok.focus({ preventScroll: true });
+    });
   }
 
   /* ---------- מה חדש (Maul 21.12) ----------
@@ -1210,17 +1413,29 @@
     });
     return out;
   }
+  function loadChanges() {
+    if (changes !== null) return Promise.resolve();
+    changes = 'loading';
+    return fetch('content/changes.md', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.text(); })
+      .then(function (t) { changes = parseChanges(t); }, function () { changes = screen === 'changes' ? 'error' : null; })
+      .then(function () { if (screen === 'changes') draw(); });
+  }
+  function changeList(sec) {
+    const ul = el('ul');
+    sec.items.forEach(function (it) {
+      const li = el('li', it.arafel ? 'arafel' : null);
+      if (it.tag) li.appendChild(el('span', 'chg-tag', it.tag));
+      li.appendChild(document.createTextNode(it.text));
+      ul.appendChild(li);
+    });
+    return ul;
+  }
   function drawChanges(root) {
-    store.set('kodkod.changes.seen', VERSION);
+    store.set(NEWS_SEEN, VERSION);
     const wrap = el('div', 'screen changes');
     wrap.appendChild(bar('תיקים', 'cases', 'קודקוד ' + VERSION));
     wrap.appendChild(el('h2', null, 'מה חדש'));
-    if (changes === null) {
-      changes = 'loading';
-      fetch('content/changes.md', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.text(); })
-        .then(function (t) { changes = parseChanges(t); }, function () { changes = 'error'; })
-        .then(function () { if (screen === 'changes') draw(); });
-    }
+    loadChanges();
     if (!Array.isArray(changes)) {
       wrap.appendChild(el('div', 'sub', changes === 'error' ? 'לא הצלחנו לטעון. נסו שוב כשיש חיבור.' : 'טוען...'));
       if (changes === 'error') changes = null;
@@ -1237,14 +1452,7 @@
         ['icons/arafel/concordia.svg', 'icons/arafel/marca.svg'].forEach(function (src) { const im = el('img'); im.src = src; im.alt = ''; flags.appendChild(im); });
         box.appendChild(flags);
       }
-      const ul = el('ul');
-      sec.items.forEach(function (it) {
-        const li = el('li', it.arafel ? 'arafel' : null);
-        if (it.tag) li.appendChild(el('span', 'chg-tag', it.tag));
-        li.appendChild(document.createTextNode(it.text));
-        ul.appendChild(li);
-      });
-      box.appendChild(ul);
+      box.appendChild(changeList(sec));
       wrap.appendChild(box);
     });
     root.appendChild(wrap);
@@ -1384,6 +1592,24 @@
     root.appendChild(wrap);
   }
 
+  /* ---------- מפה (חץ שחור, Asper 25.12) ----------
+   * סקיצה מתוך התרחיש, SVG: scn.map = התוכנית (תדריך וכפתור "מפה"), scn.reveal.map = מה שקרה (רק בחשיפה).
+   * שתיהן בתוך הקובץ הארוז, כדי ששמות המקומות לא יופיעו לפני הסוף. */
+  function mapSketch(m) {
+    const s = svg(m.svg, m.viewBox);
+    s.setAttribute('class', 'map-sketch');
+    s.setAttribute('role', 'img');
+    s.setAttribute('aria-label', m.alt);
+    return s;
+  }
+
+  function drawMapSheet() {
+    const s = sheetShell(scn.map.title);
+    s.box.appendChild(mapSketch(scn.map));
+    s.box.appendChild(btn('btn ghost', 'סגור', function () { sheet = null; draw(); }));
+    return s.sh;
+  }
+
   /* ---------- תדריך ---------- */
 
   function bar(backText, backTo, tag) {
@@ -1394,7 +1620,7 @@
 
   function drawBriefing(root) {
     const wrap = el('div', 'screen');
-    wrap.appendChild(bar('תיקים', 'cases', 'תיק 01'));
+    wrap.appendChild(bar('תיקים', 'cases', 'תיק ' + (scn.number || '01')));
     wrap.append(el('h2', null, 'תדריך'), el('div', 'sub', 'תפקיד: ' + scn.seat));
     const cb = el('div', 'clockbox');
     const l = el('div', 'lbl'); l.append('שעון המשימה', document.createElement('br'), 'יחסי לשעת ש׳');
@@ -1410,6 +1636,7 @@
       panels.appendChild(p);
     });
     wrap.appendChild(panels);
+    if (scn.map) { const mp = el('div', 'panel map-panel'); mp.append(el('h3', null, scn.map.title), mapSketch(scn.map)); wrap.appendChild(mp); }
     const cta = el('div', 'fixed-cta');
     const resume = session && !session.finished;
     cta.appendChild(btn('btn', resume ? 'חזרה לתיבת הקשר' : 'לתיבת הקשר', function () {
@@ -1422,14 +1649,23 @@
 
   /* ---------- דף קשר: מצב ---------- */
 
-  function startSession() {
+  function stopTimers() {
     if (timer) { clearTimeout(timer); timer = null; }
-    session = K.createSession(scn);
-    phase = null; helpSeenAt = 0; vocab = null; helpOpen = [];
-    net = K.defaultNet(scn);
     clearTimeout(relayTimer); relayTimer = null;
     clearTimeout(waitTimer); waitTimer = null;
-    chips = []; lastParse = null; tab = 'procedure'; savedNow = false; shown = 0;
+    if (recording && rec) try { rec.abort(); } catch (e) { /* כבר נעצר */ }
+  }
+  function resetComposer() {
+    phase = null; helpSeenAt = 0; vocab = null; helpOpen = [];
+    chips = []; lastParse = null; tab = 'procedure'; netMsg = ''; voiceMsg = ''; voiceTrail = [];
+  }
+
+  function startSession() {
+    stopTimers();
+    session = K.createSession(scn);
+    resetComposer();
+    net = K.defaultNet(scn);
+    savedNow = false; shown = 0;
     notes = '';
     store.set('kodkod.notes.' + scn.id, '');
   }
@@ -1447,12 +1683,18 @@
     while (shown < session.log.length) {
       const d = FAST ? null : delayFor(session.log[shown], shown);
       if (!d) { shown++; continue; }
+      if (session.log[shown].type === 'note') { // הערה, לא שידור: שקט ברשת, ואז היא מופיעה בלי "קולט"
+        phase = 'gap';
+        redraw();
+        timer = setTimeout(function () { timer = null; phase = null; shown++; pump(); }, d.gap);
+        return;
+      }
       // קודם שקט קצר ברשת, אחר כך "קולט" כל עוד ההודעה נאמרת, ואז היא מופיעה
       phase = 'gap';
       redraw();
       timer = setTimeout(function () {
         phase = 'rx';
-        S.rxStart();
+        S.rxStart(session.log[shown].loud);
         redraw();
         timer = setTimeout(arrive, d.rx);
       }, d.gap);
@@ -1469,13 +1711,14 @@
   function armWait() {
     clearTimeout(waitTimer); waitTimer = null;
     if (!session || !session.waiting || FAST) return;
+    const ms = scn.rules.askAgainAfter ? scn.rules.askAgainAfter * 1000 : WAIT_MS;
     const id = session.waiting.id, n = session.waiting.calls;
     waitTimer = setTimeout(function () {
       waitTimer = null;
       if (!session.waiting || session.waiting.id !== id || session.waiting.calls !== n) return;
       if (recording || chips.length || receiving()) { armWait(); return; } // השחקן באמצע: מחכים עוד
       if (K.waitCall(session)) pump();
-    }, WAIT_MS);
+    }, ms);
   }
 
   // הפקודה לא הועברה לרעם: אחרי זמן קצר הוא קורא לך מעצמו ("ממתין לפקודה")
@@ -1483,23 +1726,28 @@
   function armRelay() {
     clearTimeout(relayTimer); relayTimer = null;
     const p = session && session.pending;
-    if (!p || !p.relay || session.attempts > 0 || FAST) return;
+    // rules.askAgainAfter (חץ שחור): כל מי שקרא פונה שוב לבד. ב"המתן" אחראי armWait.
+    const ask = !p || p.relay || session.waiting ? 0 : (scn.rules.askAgainAfter || 0) * 1000;
+    if (!p || !(p.relay || ask) || session.attempts > 0 || FAST) return;
     const id = p.id;
     relayTimer = setTimeout(function () {
       relayTimer = null;
       if (!session.pending || session.pending.id !== id || session.attempts > 0) return;
-      if (recording || chips.length || receiving()) { armRelay(); return; } // השחקן באמצע: מחכים עוד
+      // השחקן באמצע (מרכיב, קורא עזרה, או בכלל במסך אחר): מחכים עוד
+      if (recording || chips.length || receiving() || (ask && (sheet || screen !== 'radio' || document.hidden))) { armRelay(); return; }
       if (K.skip(session, true)) pump();
-    }, RELAY_WAIT_MS);
+    }, ask || RELAY_WAIT_MS);
   }
 
-  function arrive() { timer = null; phase = null; S.rxEnd(); shown++; pump(); }
+  // שידור שנקטע נגמר בלי ה"קשששש" הרגיל
+  function arrive() { timer = null; phase = null; S.rxEnd(session.log[shown] && session.log[shown].cut); shown++; pump(); }
 
   // לחיצה על "קולט" מקצרת את ההמתנה להודעה הנוכחית
   function hurry() { if (!timer) return; clearTimeout(timer); arrive(); }
 
   // זמנים (מילישניות). השונות קבועה לפי מקום ההודעה, כדי שהקצב ירגיש טבעי ולא אקראי בכל משחק.
   function delayFor(l, i) {
+    if (l.type === 'note') return { gap: l.slow ? 5000 : 900 };
     if (l.type !== 'msg') return null;
     const len = l.text.length;
     const vary = (i * 373) % 1200;
@@ -1512,6 +1760,7 @@
       break;
     }
     if (l.again || l.offNet || l.wait) return { gap: 800 + afterOut, rx: Math.min(2400, 500 + len * 22) };
+    if (l.quiet) return { gap: l.quiet * 1000, rx: l.cut ? 1300 : Math.min(4500, 800 + len * 40) };
     return { gap: 1800 + vary + afterOut, rx: Math.min(4500, 800 + len * 40) };
   }
 
@@ -1544,6 +1793,8 @@
   }
 
   function pendingPoint() { return session ? K.currentPoint(session) : null; }
+  // רק אחרי שההודעה כבר נשמעה: אחרת הלשונית "דיבור רגיל" מגלה מה עומדים לשאול
+  function heardPoint() { return receiving() ? null : pendingPoint(); }
 
   /* ---------- דף קשר: ציור ---------- */
 
@@ -1554,7 +1805,10 @@
     const words = function (cat) { return scn.dictionary[cat].map(function (d) { return d.word; }); };
     const card = [].concat.apply([], ['actions', 'areas', 'reports', 'general'].map(function (k) { return (scn.card[k] || []).map(function (c) { return c.word; }); }));
     const nums = ['אפס', 'אחת', 'שתיים', 'שלוש', 'ארבע', 'חמש', 'שש', 'שבע', 'שמונה', 'תשע', 'עשר', 'עשרים', 'שלושים', 'ארבעים', 'חמישים', 'שישים'];
-    return [
+    // דיבור רגיל: הניסוחים של הרגע הזה, לפי הא"ב כדי שהסדר לא ירמוז. מילות קוד לא מופיעות כאן, הן בכרטיס.
+    const say = !K.isPlain(scn) ? [] : [{ id: 'say', label: 'דיבור רגיל', words: K.sayPhrases(heardPoint())
+      .filter(function (w) { return card.indexOf(w) === -1; }).sort(function (a, b) { return a.localeCompare(b, 'he'); }) }];
+    return say.concat([
       { id: 'procedure', label: 'נוהל', words: ['כאן', 'עבור', 'סוף', 'רות', 'היישר', 'אומר שנית', 'אמור שנית', 'שלח', 'המתן', 'המשך', 'קבל', 'חיובי', 'שלילי', 'מוקי', 'היטב', 'בינוני', 'גרוע', 'הודעה', 'עד כאן', 'אשרו קבלה', 'הקרא', 'פקודות', 'אל"ף', 'לא בקשר'] },
       { id: 'card', label: 'כרטיס', words: card },
       { id: 'roles', label: 'תפקידים', words: roles },
@@ -1562,7 +1816,7 @@
       { id: 'tools', label: 'כלים', words: words('tools') },
       { id: 'supply', label: 'אספקה', words: words('supply') },
       { id: 'time', label: 'זמן', words: ['ש׳', 'מינוס', 'פלוס', 'קטנות'].concat(nums) }
-    ];
+    ]);
   }
 
   // תווית רשת קטנה על הודעה (רק כשיש יותר מרשת אחת)
@@ -1573,6 +1827,7 @@
   }
 
   function whoLabel(l) {
+    if (l.type === 'note') return 'הערה';
     if (l.type === 'player') return 'יוצא · ' + scn.seat + (l.offNet ? ' ← ' + l.to : '');
     if (l.to === scn.seat) return 'נכנס · ' + l.from + (l.repeat ? ' (חוזר)' : '');
     if (l.to === 'כולם') return 'נכנס · ' + l.from + ' (לכל התחנות)';
@@ -1595,6 +1850,7 @@
         btn('mini narrow-only', 'קודים', function () { sheet = 'card'; draw(); }),
         btn('mini narrow-only', 'פנקס', function () { sheet = 'notes'; draw(); })
       );
+      if (scn.map) tools.append(btn('mini', 'מפה', function () { sheet = 'map'; draw(); }));
     }
     const snd = btn('mini snd' + (S.enabled ? '' : ' off'), S.enabled ? '🔊' : '🔇', function () {
       S.setEnabled(!S.enabled); store.set('kodkod.sound', S.enabled); draw();
@@ -1610,6 +1866,7 @@
     const msgs = el('div', 'msgs');
     msgs.dataset.scroll = 'msgs';
     const wait = awaitingIndex();
+    const hints = K.codeHints(session);
     // הודעות שעוד לא צוירו בדף הקשר נכנסות עם אנימציה (לא בכל ציור מחדש)
     const animFrom = drawnScreen === 'radio' && msgsSeen >= 0 ? msgsSeen : Infinity;
     for (let idx = 0; idx < shown; idx++) {
@@ -1621,6 +1878,7 @@
         msgs.appendChild(n);
         continue;
       }
+      if (l.type === 'note') { msgs.appendChild(el('div', 'quiet-note' + (idx >= animFrom ? ' enter' : ''), l.text)); continue; }
       const out = l.type === 'player';
       const heard = !out && l.to !== scn.seat && l.to !== 'כולם';
       const cls = ['msg'];
@@ -1633,7 +1891,10 @@
       const meta = el('div', 'meta');
       const nt = netTag(l.net);
       meta.append(el('span', 'who', whoLabel(l)), nt || '', el('span', 'ts', fmtT(l.t)));
-      m.append(meta, el('div', 'txt', l.text));
+      const txt = el('div', 'txt', l.text);
+      if (l.cut) txt.append(' ', el('span', 'cut', '[נקטע]'));
+      m.append(meta, txt);
+      (hints[idx] || []).forEach(function (c) { m.appendChild(el('div', 'code-hint', c.word + ': ' + c.meaning)); });
       if (idx === wait) m.appendChild(el('span', 'flag', session.pending.relay ? 'להעביר ל' + session.pending.expect.replyTo
         : pendingPoint().reveal ? 'נדרשת החלטה' : 'נדרשת תשובה'));
       if (DEV && l.draft) m.appendChild(el('span', 'flag draft', 'טיוטה'));
@@ -1651,6 +1912,11 @@
     } else if (receiving()) {
       const r = el('div', 'rx gap');
       r.append(el('span', 'static'));
+      if (session.log[shown].quiet >= 4) { // שקט מתוכנן: רואים שהוא חלק מהסיפור ולא תקלה, ואפשר לקצר בלחיצה
+        r.append(el('span', 'quiet', 'שקט ברשת'));
+        r.onclick = hurry;
+        r.title = 'לחיצה מקצרת את ההמתנה';
+      }
       msgs.appendChild(r);
     }
     wrap.appendChild(msgs);
@@ -1679,6 +1945,7 @@
     root.appendChild(wrap);
     if (sheet === 'card') root.appendChild(drawCardSheet());
     if (sheet === 'notes') root.appendChild(drawNotesSheet());
+    if (sheet === 'map') root.appendChild(drawMapSheet());
     if (sheet === 'help') root.appendChild(drawHelpSheet());
   }
 
@@ -1687,7 +1954,7 @@
     const names = { actions: 'פעולות', areas: 'אזורים', reports: 'דיווחים נכנסים', general: 'מילים כלליות' };
     const canAdd = session && !session.finished;
     Object.keys(scn.card).forEach(function (k) {
-      box.appendChild(el('h4', null, names[k]));
+      box.appendChild(el('h4', null, (scn.cardNames || {})[k] || names[k]));
       const t = el('table', 'card');
       scn.card[k].forEach(function (c) {
         const tr = el('tr');
@@ -1754,6 +2021,9 @@
     all.find(function (t) { return t.id === tab; }).words.forEach(function (w) {
       grid.appendChild(btn('chip', w, function () { chips.push(w); draw(); }));
     });
+    if (tab === 'say' && !grid.childNodes.length) {
+      grid.appendChild(el('p', 'muted small', heardPoint() ? 'לתשובה הזו יש מילת קוד או מילת נוהל. חפש בלשוניות "כרטיס" ו"נוהל".' : 'כשיפנו אליך, יופיעו כאן דרכים לענות.'));
+    }
 
     const send = el('div', 'send');
     const go1 = btn('btn', 'שדר', submit);
@@ -1789,6 +2059,8 @@
     lastParse = K.submit(session, chips.join(' '), { net: net });
     const wn = lastParse.errors.find(function (x) { return x.code === 'WRONG_NET'; });
     netMsg = wn ? wn.detail.to + ' לא נמצא ב' + K.netLabel(scn, net) + ', אז הוא לא שמע אותך. הוא ב' + wn.detail.label + ': עבור רשת ושדר שוב.' : '';
+    const clear = lastParse.errors.find(function (x) { return x.code === 'CLEAR_SPEECH'; });
+    if (clear) netMsg = clear.message;
     chips = [];
     pump();
   }
@@ -1853,6 +2125,7 @@
     r.maxAlternatives = 5; // כמה ניחושים, ובוחרים את זה שהכי מתאים למילון של המשחק
     let gotWords = false, err = null, heardRaw = '', fixedText = '';
     if (!vocab) vocab = K.vocabulary(scn);
+    const keep = K.knownWords(scn);
     // שעון שקט: מתחיל מחדש בכל פעם שנשמעות מילים. עד המילה הראשונה יש יותר זמן.
     let quiet = null;
     const stopNow = function (why) { trail(why); try { r.stop(); } catch (e) { /* כבר נעצר */ } };
@@ -1875,7 +2148,7 @@
         const res = ev.results[i];
         let best = null, bestRaw = '';
         for (let a = 0; a < res.length; a++) {
-          const s = K.snapWords(K.tokenize(res[a].transcript), vocab);
+          const s = K.snapWords(K.tokenize(res[a].transcript), vocab, keep);
           if (!best || s.cost < best.cost) { best = s; bestRaw = res[a].transcript; }
         }
         if (best) { raw += ' ' + bestRaw; Array.prototype.push.apply(words, best.words); }
@@ -1991,7 +2264,8 @@
       const rules = ['קודם למי אתה פונה, אחר כך "כאן" והכינוי שלך (' + scn.seat + ').'];
       if (Object.keys(scn.nets || {}).length > 1) rules.push('משדרים ל' + h.caller + ' ב' + h.netLabel + ' (בוחרים רשת מעל התיבה).');
       rules.push(
-        'מסיימים ב"עבור". "סוף" אומר רק מי שמנהל את הרשת (' + (scn.rules.mayEndWithOut || [scn.rules.commander]).join(', ') + ').',
+        'מסיימים ב"עבור". "סוף" אומר רק מי שמנהל את הרשת (' + (scn.rules.mayEndWithOut || [scn.rules.commander]).join(', ') +
+          (scn.rules.seatEndsNet ? ', ואתה ב' + K.netLabel(scn, scn.rules.seatEndsNet) : '') + ').',
         'קוד מהכרטיס אומרים פעמיים: קוד, "אומר שנית", קוד.',
         'לא הבנת? אומרים "אמור שנית".');
       if (h.canSkip) rules.push('אפשר גם לא לענות: כפתור "לא משדר".');
@@ -2004,17 +2278,42 @@
       if (h.intents.length) {
         b.appendChild(spoiler(h.key + ':half', 'חצי ספוילר: ' + (h.decision ? 'מה האפשרויות שלי' : 'מה צריך להגיד'),
           'אומר מה להגיד, בלי הקודים', h.intents, 'help-intent',
-          'תתרגם לנדב"ר: מען, כאן, מעיל, הקוד מהכרטיס פעמיים, עבור.' + (h.decision ? ' הסדר לא אומר כלום.' : '')));
+          (K.isPlain(scn) ? 'תגיד את זה במילים שלך: מען, כאן, ' + scn.seat + ', ההודעה, עבור.'
+            : 'תתרגם לנדב"ר: מען, כאן, ' + scn.seat + ', הקוד מהכרטיס פעמיים, עבור.') + (h.decision ? ' הסדר לא אומר כלום.' : '')));
       }
       b.appendChild(spoiler(h.key + ':full', 'ספוילר מלא: ' + (h.decision ? 'האפשרויות בנדב"ר' : 'התשובה בנדב"ר'),
         'זה מגלה את התשובה', h.examples, 'help-example',
         h.decision ? 'הסדר לא אומר כלום. אין כאן תשובה מסומנת.' : ''));
     }
     b.appendChild(btn('btn', 'סגור', function () { sheet = null; draw(); }));
+    b.appendChild(reportLink());
     return s.sh;
   }
 
   /* ---------- חשיפה ---------- */
+
+  // חשיפה: מה בחרת מול מה שהם עשו. ספירה, לא ציון (Asper אישר 25.12).
+  function drawHistory(dp, hist) {
+    dp.appendChild(el('div', 'hist-count', hist.same + ' מתוך ' + hist.total + ' החלטות כמו במציאות'));
+    dp.appendChild(el('p', 'muted small', 'זה לא ציון. גם מי שהיה שם לא ידע איך זה ייגמר.'));
+    const row = function (d, k, text) {
+      const r = el('div', 'hist-row');
+      r.append(el('span', 'k', k + ': '), text);
+      d.appendChild(r);
+    };
+    hist.items.forEach(function (i) {
+      const d = el('div', 'dec' + (i.same ? ' same' : ''));
+      const head = el('div', 'hist-head');
+      head.append(el('b', null, scn.points[i.line.point].title), el('span', 'hist-tag', i.same ? 'כמו במציאות' : i.real ? 'אחרת' : 'לא קרה במציאות'));
+      d.appendChild(head);
+      row(d, 'בחרת', i.chose || 'לא ענית');
+      row(d, i.line.kind === 'historical' ? 'מה קרה' : 'מה קרה במשחק', i.line.text);
+      if (!i.same && i.real) row(d, 'במציאות', i.real);
+      row(d, i.real ? 'למה הם בחרו ככה' : 'למה זה לא נספר', i.why);
+      if (i.line.meaning) d.appendChild(el('small', null, i.line.meaning));
+      dp.appendChild(d);
+    });
+  }
 
   function drawEnd(root) {
     markRevealed(scn.id); // מכאן דפי הספוילר של התיק בוויקי פתוחים
@@ -2026,9 +2325,19 @@
       wrap.appendChild(btn('btn ghost small wiki-cta', 'לקרוא עוד ב-Vermilion ›', function () { openWiki(scn.reveal.wikiPage); }));
     }
 
+    if (scn.reveal.map) { const mp = el('div', 'panel map-panel'); mp.append(el('h3', null, scn.reveal.map.title), mapSketch(scn.reveal.map)); wrap.appendChild(mp); }
+    if (scn.reveal.unsure) {
+      const up = el('div', 'panel');
+      up.appendChild(el('h3', null, 'מה לא בטוח'));
+      const ul = el('ul'); scn.reveal.unsure.forEach(function (x) { ul.appendChild(el('li', null, x)); });
+      up.appendChild(ul); wrap.appendChild(up);
+    }
+
     const dp = el('div', 'panel');
     dp.appendChild(el('h3', null, 'ההחלטות שלך'));
-    session.log.filter(function (l) { return l.type === 'outcome'; }).forEach(function (l) {
+    const hist = K.historyOf(session);
+    if (hist) drawHistory(dp, hist);
+    else session.log.filter(function (l) { return l.type === 'outcome'; }).forEach(function (l) {
       const d = el('div', 'dec');
       d.appendChild(el('div', null, scn.points[l.point].title || l.point));
       d.appendChild(el('div', null, l.text));
@@ -2131,6 +2440,25 @@
     root.appendChild(wrap);
   }
 
+  /* ---------- "משהו לא עובד?" (Asper 23.12) ----------
+   * החלון והיומן ב-src/log.js, המייל ב-src/mail.js. כאן: הקישור, והמצב שנכנס לדיווח.
+   * תוצאות שעוד לא נחשפו לא נכנסות, כדי שהדיווח לא יגלה לשחקן את הקרב. */
+  function reportLink() {
+    return btn('report-link', 'משהו לא עובד?', function () { S.ui('click'); window.KodKodLog.open(); });
+  }
+  window.KodKodLog.context = function () {
+    const L = ['גרסה: ' + VERSION + ' · ' + BUILD, 'איפה: ' + screen + (screen === 'wiki' && wikiPage ? ' › ' + reportPage() : '')];
+    if (session) {
+      L.push('', '=== הקרב הפתוח: ' + scn.id + ', ' + fmtT(clockT()) + ' ===');
+      session.log.slice(0, shown).filter(function (l) { return l.type !== 'outcome'; }).slice(-20).forEach(function (l) {
+        L.push(whoLabel(l) + ': ' + l.text + (l.type === 'player' && !l.valid ? ' (לא התקבלה)' : ''));
+      });
+      if (lastParse && lastParse.errors.length) L.push('למה לא התקבלה האחרונה: ' + lastParse.errors.map(function (e) { return e.code; }).join(', '));
+    }
+    if (voiceTrail.length) L.push('זיהוי דיבור: ' + voiceTrail.join(' > '));
+    return L;
+  };
+
   /* ---------- ציור ---------- */
 
   function draw() {
@@ -2215,11 +2543,13 @@
       return getText('scenarios/' + id + '.dat').then(function (blob) { return K.unpack(blob, id); });
     })).then(function (list) {
       scenarios = list;
+      scenarios.forEach(function (x) { x.dictionary = dict; });
       scn = scenarios[0];
-      scn.dictionary = dict;
     });
-  }).then(function () {
-    if (location.hash === '#radio') { startSession(); screen = 'radio'; pump(); } // קיצור דרך לפיתוח
+  }).then(dailyTap).then(function (tapped) {
+    skipNewsForNewcomer();
+    if (tapped) { screen = 'wiki'; }
+    else if (location.hash === '#radio') { startSession(); screen = 'radio'; pump(); } // קיצור דרך לפיתוח
     else if (location.hash === '#wiki') { screen = 'wiki'; }
     else if (authorHash()) { screen = 'author'; }
     else if (!store.get('kodkod.welcomed', false)) { screen = 'welcome'; } // כניסה ראשונה
@@ -2231,6 +2561,9 @@
 
   // אפליקציה לטלפון: service worker שומר עותק לשימוש בלי אינטרנט (sw.js)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { /* לא קריטי */ }); });
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { /* לא קריטי */ }); dailySync(); });
+    const back = function () { if (scn) dailyTap().then(function (t) { if (t) go('wiki'); }); };
+    navigator.serviceWorker.addEventListener('message', function (e) { if (e.data === 'daily') back(); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) back(); });
   }
 })();

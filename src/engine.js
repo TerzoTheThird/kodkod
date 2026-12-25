@@ -105,8 +105,21 @@
     lex.codes.forEach(function (kind, w) { add(w); });
     lex.callsigns.forEach(add);
     ['כאן'].concat(END_WORDS).forEach(add);
+    if (isPlain(scn)) return Array.from(out); // בדיבור רגיל מתקנים רק את אלה: כל מילה אחרת היא סתם עברית
     lex.phrases.forEach(function (p) { p.forEach(add); });
     S_HOUR_WORDS.concat(Object.keys(SIGN_WORDS), UNIT_WORDS, Object.keys(NUMBER_WORDS), Object.keys(FORBIDDEN)).forEach(add);
+    return Array.from(out);
+  }
+
+  // דיבור רגיל: מילים שמשאירים בדיוק כמו שנשמעו, ולא מצמידים אליהן כלום. מילה כמו "תראו" לא
+  // הופכת ל"תירו". בתרחיש רגיל מחזיר null, והזיהוי עובד כמו תמיד.
+  function knownWords(scn) {
+    if (!isPlain(scn)) return null;
+    const out = new Set(NEGATIONS.concat(Object.keys(NUMBER_WORDS), Object.keys(FORBIDDEN)));
+    buildLexicon(scn).phrases.forEach(function (p) { p.forEach(function (w) { out.add(w); }); });
+    Object.keys(scn.points || {}).forEach(function (k) {
+      sayPhrases(scn.points[k]).forEach(function (p) { tokenize(p).forEach(function (w) { out.add(w); }); });
+    });
     return Array.from(out);
   }
 
@@ -136,15 +149,17 @@
   }
 
   // המילה הקרובה ביותר מהמילון, או null. מילים קצרות חייבות להתאים בדיוק לפי הצליל.
-  function nearest(word, vocab) {
+  // strict (דיבור רגיל): בלי השוואת שלד, ולכל היותר אות אחת שונה במילה של 4 אותיות ומעלה.
+  // "עבור" ו"סוף" רק לפי הצליל, כדי ש"נעבור דרומה" לא יסיים את ההודעה באמצע.
+  function nearest(word, vocab, strict) {
     let best = null, bestD = Infinity;
     const pw = plain(word), mw = soundMap(word), kw = soundKey(word);
     vocab.forEach(function (v) {
       // במילים קצרות השלד (בלי אותיות ניקוד) קצר מדי ומתאים להכול, אז רק אותיות דומות
-      const d = Math.min(lev(mw, soundMap(v)), pw.length >= 4 ? lev(kw, soundKey(v)) : Infinity);
+      const d = Math.min(lev(mw, soundMap(v)), pw.length >= 4 && !strict ? lev(kw, soundKey(v)) : Infinity);
       // כמה טעויות מותר: לפי המילה הקצרה מבין השתיים. ניחוש שגוי גרוע יותר מלהשאיר מילה לא מוכרת.
       const len = Math.min(plain(v).length, pw.length);
-      const max = len >= 5 ? 2 : len >= 3 ? 1 : 0;
+      const max = strict ? (len >= 4 && END_WORDS.indexOf(v) === -1 ? 1 : 0) : len >= 5 ? 2 : len >= 3 ? 1 : 0;
       if (d <= max && (d < bestD || (d === bestD && Math.abs(v.length - word.length) < Math.abs(best.length - word.length)))) { best = v; bestD = d; }
       // שוויון גמור: נשארת הראשונה (המילון מסודר לפי עדיפות)
     });
@@ -154,28 +169,30 @@
   /**
    * מצמיד מילים שנשמעו למילון. מחזיר { words, cost, changed }:
    *   cost: כמה רחוק המשפט מהמילון (0 = הכול מילים מוכרות), כדי לבחור בין כמה ניחושים של הדפדפן.
+   * keep (רק בדיבור רגיל, ראו knownWords): מילים שלא נוגעים בהן. אז גם ההשוואה מחמירה (strict).
    */
-  function snapWords(tokens, vocab) {
-    const set = new Set(vocab);
+  function snapWords(tokens, vocab, keep) {
+    const set = new Set(vocab.concat(keep || []));
     let cost = 0, changed = false;
     // מילה שנשמעה כשתיים: "קוד קוד" -> "קודקוד". מחברים רק אם המילה המחוברת מתאימה יותר משתי המילים לחוד.
     const known = function (x) { return set.has(x) || /^\d+$/.test(x); };
-    const one = function (x) { if (known(x)) return 0; const h = nearest(x, vocab); return h ? h.dist : 3; };
+    const one = function (x) { if (known(x)) return 0; const h = nearest(x, vocab, !!keep); return h ? h.dist : 3; };
     const merged = [];
     for (let i = 0; i < tokens.length; i++) {
       const a = tokens[i], b = tokens[i + 1];
       if (b !== undefined && !known(a) && !known(b) && !/\d/.test(a + b)) {
-        const j = nearest(a + b, vocab);
+        const j = nearest(a + b, vocab, !!keep);
         if (j && j.dist <= 1 && j.dist < one(a) + one(b)) { merged.push(a + b); i++; continue; }
       }
       merged.push(a);
     }
     const words = merged.map(function (t) {
       if (set.has(t) || /^\d+$/.test(t)) return t;
-      let hit = nearest(t, vocab);
+      if (keep && 'בולמהש'.indexOf(t[0]) !== -1 && set.has(t.slice(1))) return t; // "לקודקוד" נשאר כמו שנשמע
+      let hit = nearest(t, vocab, !!keep);
       let pre = '';
       // אות שימוש בהתחלה: "באשל", "ושלח"
-      if (!hit && t.length > 2 && 'בולמה'.indexOf(t[0]) !== -1) {
+      if (!hit && !keep && t.length > 2 && 'בולמה'.indexOf(t[0]) !== -1) {
         if (set.has(t.slice(1))) return t;
         hit = nearest(t.slice(1), vocab); pre = t[0];
       }
@@ -212,7 +229,10 @@
     SHORT_ID: 'הזדהות מקוצרת: בלי מען. בנוהל: "קודקוד כאן מעיל, …".',
     MISSING_KAN: 'חסר "כאן" בין המען להזדהות.',
     CODE_ONCE: 'מילת קוד קריטית נאמרת פעמיים: "…גרמניה, אומר שנית, גרמניה…".',
+    AMBIGUOUS: 'אמרת שתי תשובות סותרות באותה תשדורת.',
+    NOT_UNDERSTOOD: 'המבנה תקין, אבל לא היה ברור מה ההחלטה. נסה לומר אותה קצר וישיר.',
     WRONG_ACK: 'על פקודה עונים "היישר" (קיבלתי ואבצע), על מידע "רות" (קיבלתי).',
+    CLEAR_SPEECH: 'אמרת בגלוי משהו שיש לו קוד. תוכניות ומיקומים של הכוח אומרים רק בקוד מהכרטיס.',
     EARLY_RELAY: 'פקודה לאגד לפני שקודקוד אישר. הסדר הוא קודם קודקוד, ואחר כך האגד.'
   };
 
@@ -222,7 +242,7 @@
 
   /**
    * בודק נוהל ומפרק את התשדורת.
-   * opts: scenario (חובה), lexicon, speaker (ברירת מחדל: הכיסא)
+   * opts: scenario (חובה), lexicon, speaker (ברירת מחדל: הכיסא), caller (מי שמחכה לתשובה, אם לא נאמר מען)
    * מחזיר: { ok, errors, warnings, tokens, to, from, end, body, codes, words, unknown, time }
    *   to = המען אם נאמר, אחרת null (עונה למי שקרא).
    */
@@ -284,7 +304,10 @@
       bodyEnd = tokens.length - 1;
       if (ends.indexOf('עבור') !== -1 && ends.indexOf('סוף') !== -1) errors.push(err('BOTH_ENDS'));
       else if (ends.length > 1) errors.push(err('END_NOT_LAST'));
-      if (last === 'סוף' && mayEndWithOut.indexOf(speaker) === -1) errors.push(err('CANNOT_SAY_OUT'));
+      // seatEndsNet: הרשת שהכיסא מנהל, ושם גם הוא סוגר ב"סוף"
+      const ownNet = scn.rules && scn.rules.seatEndsNet;
+      const owns = ownNet && speaker === scn.seat && netOf(scn, result.to || opts.caller) === ownNet;
+      if (last === 'סוף' && !owns && mayEndWithOut.indexOf(speaker) === -1) errors.push(err('CANNOT_SAY_OUT'));
     }
 
     // הודעה ריקה מותרת (למשל תשובה לקריאה: "קודקוד כאן מעיל, עבור")
@@ -344,8 +367,9 @@
         if (hit) { pushUnique(result.words, hit.join(' ')); i += hit.length; continue; }
 
         // מילה לא מוכרת: "אמור שנית" (kodkod-plan.md, היקף גרסה 1; nadbar-for-claude.md, סעיף 9)
+        // בדיבור רגיל (rules.plainSpeech) היא לא פוסלת: pickOption מחפש את התשובה בין המילים
         pushUnique(result.unknown, tok);
-        errors.push(err('UNKNOWN_WORD', tok));
+        if (!isPlain(scn)) errors.push(err('UNKNOWN_WORD', tok));
         i++;
       }
     }
@@ -405,6 +429,59 @@
     return true;
   }
 
+  /* ---------- דיבור רגיל ----------
+   * תרחיש עם rules.plainSpeech: true (חץ שחור, Maul 25.12). לכל אפשרות יש say: רשימת ניסוחים
+   * ("לא יורים", "אל תירו"). מחפשים את הניסוחים בתוך ההודעה ומתעלמים משאר המילים. שלושה כללים:
+   *   1. ניסוח ארוך קודם: "לא לירות" הוא לא "לירות".
+   *   2. ניסוח עם מילת שלילה עד שתי מילים לפניו לא נחשב: "לא כדאי להחזיר אש" הוא לא "להחזיר אש".
+   *   3. לא מנחשים: אם נמצאו שתי אפשרויות שונות, או אף אחת, התשובה היא "אמור שנית".
+   * תרחיש בלי plainSpeech (אום כתף) לא מגיע לכאן בכלל. */
+  const NEGATIONS = ['לא', 'אל', 'בלי', 'אין', 'אסור', 'שלא', 'ולא', 'ואל', 'ובלי', 'ואין'];
+  const NEGATION_REACH = 3; // כמה מקומות אחורה מחפשים מילת שלילה
+
+  function isPlain(scn) { return !!(scn.rules && scn.rules.plainSpeech); }
+
+  function sayPhrases(point) {
+    const out = [];
+    ((point && point.options) || []).forEach(function (o) {
+      (o.say || []).forEach(function (p) { if (out.indexOf(p) === -1) out.push(p); });
+    });
+    return out;
+  }
+
+  // כמו sameWord, וגם עם ו' החיבור: "ותעקפו" = "תעקפו"
+  function saidWord(heard, w) { return sameWord(heard, w) || heard === 'ו' + w; }
+
+  /** מחזיר { opt } אם נמצאה אפשרות אחת בלבד, אחרת { opt: null, many: true/false }. */
+  function pickOption(options, body) {
+    const hits = [];
+    options.forEach(function (o, oi) {
+      (o.say || []).concat(o.sayClear || []).forEach(function (phrase) {
+        const t = tokenize(phrase);
+        if (!t.length) return;
+        for (let i = 0; i + t.length <= body.length; i++) {
+          if (t.every(function (w, k) { return saidWord(body[i + k], w); })) hits.push({ o: oi, from: i, to: i + t.length });
+        }
+      });
+    });
+    // כלל 1: ניסוח שנמצא כולו בתוך ניסוח ארוך ממנו נבלע בו
+    const whole = hits.filter(function (h) {
+      return !hits.some(function (g) { return g.from <= h.from && g.to >= h.to && g.to - g.from > h.to - h.from; });
+    });
+    // כלל 2: מילת שלילה שהיא חלק מניסוח מוכר ("לא יורים, תמשיכו לחכות") כבר נספרה ולא שוללת את הבא אחריו
+    const inHit = function (i) { return whole.some(function (h) { return i >= h.from && i < h.to; }); };
+    const said = whole.filter(function (h) {
+      for (let i = Math.max(0, h.from - NEGATION_REACH); i < h.from; i++) {
+        if (NEGATIONS.indexOf(body[i]) !== -1 && !inHit(i)) return false;
+      }
+      return true;
+    });
+    // כלל 3
+    const found = [];
+    said.forEach(function (h) { if (found.indexOf(h.o) === -1) found.push(h.o); });
+    return { opt: found.length === 1 ? options[found[0]] : null, many: found.length > 1 };
+  }
+
   /* ---------- שעון ---------- */
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -429,6 +506,10 @@
    * רגע תשובה (scn.points[id]):
    *   { title?, reveal?: true,                           // reveal = מופיע בחשיפה
    *     options: [{ id, match, then: [שורות], example, kind?, text?, meaning?, variants? }],
+   *       say?: ['לא יורים', 'אל תירו']                  // במקום match, בתרחיש עם rules.plainSpeech
+   *       sayClear?: ['לסגת']                             // עובר גם בגלוי, עם הערה בחשיפה שיש לזה קוד
+   *     notInClear?: { say: ['הגענו'], text }             // נאמר בגלוי ולא עובר: התחנה עונה text
+   *     redirect?: { 'משנה': 'טקסט' | null }              // פנה לתחנה הלא נכונה: היא מפנה אותו (null = אין תשובה)
    *     noResponse?: { retries: [{ lines: [שורות] }],    // שתיקה: קודם ניסיונות חוזרים
    *                    id?, then?, kind?, text?, meaning?, variants? },  // ואז תוצאה (אם יש id)
    *     fallback?: 'טקסט' }                               // תשובה תקינה שלא מתאימה
@@ -441,10 +522,19 @@
    *   ההודעות ביומן מסומנות ב-net. שידור לתחנה ברשת אחרת לא מגיע אליה (WRONG_NET).
    *
    * שורה: { from?, to?, text, dt? }  (ברירת מחדל: מהתחנה שקראה, אל הכיסא, באותה דקה)
+   *   או { note: 'אין תשובה', slow? }  הערה על המסך, לא תשדורת. slow: אחרי שקט ארוך ברשת
+   *
+   * קצב ורעש, בשורה או באירוע: quiet (שניות של שקט לפני השידור), cut (השידור נקטע באמצע, בלי "עבור"),
+   *   loud (רעש חזק). המנוע רק מעביר אותם ליומן, והממשק משמיע ומציג.
+   *
+   * כללים נוספים (scn.rules): askAgainAfter (שניות: מי שקרא פונה שוב לבד, והמשחק לא מחליט במקום השחקן),
+   *   hintCodes (הסבר ליד קוד בפעם הראשונה שהוא נשמע), seatEndsNet (הרשת שבה גם הכיסא אומר "סוף").
+   * variants: [{ if, text, kind?, meaning? }]. when ו-unless: תנאי, או רשימה (מספיק שאחד מתקיים).
    *
    * יומן הריצה (session.log):
    *   msg      הודעה ברשת. synthetic = נוצרה על ידי המנוע.
    *   player   מה שהשחקן שידר.
+   *   note     הערה על המסך ("אין תשובה").
    *   outcome  תוצאת החלטה. מוסתרת בזמן המשחק ונחשפת בסוף.
    */
 
@@ -458,8 +548,9 @@
   }
 
   function eventActive(s, e) {
-    if (e.when && !condMatch(s.answers, e.when)) return false;
-    if (e.unless && condMatch(s.answers, e.unless)) return false;
+    const any = function (conds) { return [].concat(conds).some(function (c) { return condMatch(s.answers, c); }); };
+    if (e.when && !any(e.when)) return false;
+    if (e.unless && any(e.unless)) return false;
     return true;
   }
 
@@ -487,12 +578,18 @@
   // הרשת של הודעה: של מי שמדבר, ואם הכיסא מדבר, של מי שהוא פונה אליו
   function msgNet(scn, from, to) { return netOf(scn, from === scn.seat ? to : from); }
 
+  function addAir(m, src) {
+    ['quiet', 'cut', 'loud'].forEach(function (k) { if (src[k]) m[k] = src[k]; });
+    return m;
+  }
+
   function pushLine(s, line, defFrom, extra) {
     s.t += line.dt || 0;
+    if (line.note) { s.log.push({ type: 'note', t: s.t, text: line.note, slow: !!line.slow }); return; }
     const m = { type: 'msg', synthetic: true, t: s.t, from: line.from || defFrom, to: line.to || s.scn.seat, text: line.text };
     m.net = msgNet(s.scn, m.from, m.to);
     Object.keys(extra || {}).forEach(function (k) { m[k] = extra[k]; });
-    s.log.push(m);
+    s.log.push(addAir(m, line));
   }
 
   function advance(s) {
@@ -501,20 +598,26 @@
       const e = events[s.i++];
       if (!eventActive(s, e)) continue;
       s.t = e.t;
-      s.log.push({ type: 'msg', event: e.id, t: e.t, from: e.from, to: e.to, text: e.text, draft: !!e.draft, net: msgNet(s.scn, e.from, e.to) });
+      s.log.push(addAir({ type: 'msg', event: e.id, t: e.t, from: e.from, to: e.to, text: e.text, draft: !!e.draft, net: msgNet(s.scn, e.from, e.to) }, e));
       if (e.expect) { s.pending = e; s.attempts = 0; s.waiting = null; return; }
     }
     s.pending = null;
     s.finished = true;
     // בסוף: טקסט החשיפה לפי כל התשובות (variant יכול לתלות בהחלטה שבאה אחר כך, למשל דנמרק + "שקט בש׳")
     s.log.forEach(function (l) {
-      if (l.type === 'outcome' && l.src && l.src.variants) l.text = outcomeText(s, l.src) || l.text;
+      if (l.type === 'outcome' && l.src && l.src.variants) fillOutcome(s, l, l.src);
     });
   }
 
-  function outcomeText(s, o) {
-    const v = (o.variants || []).find(function (x) { return condMatch(s.answers, x.if); });
-    return v ? v.text : o.text;
+  function variantOf(s, o) { return (o.variants || []).find(function (x) { return condMatch(s.answers, x.if); }); }
+  function outcomeText(s, o) { const v = variantOf(s, o); return v ? v.text : o.text; }
+
+  // הטקסט של התוצאה, ואם לווריאציה יש סוג או משמעות משלה, גם הם
+  function fillOutcome(s, l, o) {
+    const v = variantOf(s, o) || {};
+    l.text = outcomeText(s, o) || l.text;
+    if (v.kind) l.kind = v.kind;
+    if (v.meaning) l.meaning = v.meaning;
   }
 
   function resolve(s, e, result) {
@@ -528,6 +631,7 @@
         type: 'outcome', t: s.t, point: pid, option: result.id, // s.t: אחרי קריאות חוזרות, לא זמן השאלה
         kind: result.kind, text: text, meaning: result.meaning, src: result
       });
+      fillOutcome(s, s.log[s.log.length - 1], result);
     }
     // הפקודה לא הועברה לאגד: התוצאה כאילו לא החלטת (מחליפה את התוצאה שנרשמה)
     if (result.override) overrideOutcome(s, result.override);
@@ -542,6 +646,17 @@
       if (r) { s.pending = r; s.attempts = 0; return; }
     }
     advance(s);
+  }
+
+  /* כמה מההחלטות היו כמו במציאות (חשיפה, חץ שחור). פועל רק כשלהחלטות יש history: { real?, why }.
+   * נספרת ההחלטה עצמה ולא מה שיצא ממנה. שתיקה, ורגע שלא קרה במציאות (בלי real), אף פעם לא נספרים כמו במציאות. */
+  function historyOf(s) {
+    const items = s.log.filter(function (l) { return l.type === 'outcome' && s.scn.points[l.point].history; }).map(function (l) {
+      const p = s.scn.points[l.point];
+      const o = p.options.find(function (x) { return x.id === l.option; });
+      return { line: l, chose: o ? o.chose : null, same: !!(p.history.real && o && o.kind === 'historical'), real: p.history.real, why: p.history.why };
+    });
+    return items.length ? { same: items.filter(function (i) { return i.same; }).length, total: items.length, items: items } : null;
   }
 
   function overrideOutcome(s, o) {
@@ -634,7 +749,7 @@
     const scn = s.scn;
     const point = pointOf(s, e);
     const caller = replyTo(e);
-    const parse = parseMessage(text, { scenario: scn, lexicon: s.lexicon });
+    const parse = parseMessage(text, { scenario: scn, lexicon: s.lexicon, caller: caller });
     s.lastParse = parse;
     // אזהרות נוהל נאספות לסיכום בחשיפה (ההודעה עצמה עוברת)
     if (parse.ok) parse.warnings.forEach(function (w) { s.warnings.push({ point: e.expect.point, text: text, code: w.code, message: w.message }); });
@@ -668,7 +783,10 @@
       entry.offNet = true;
       parse.errors = [err('OFF_NET', parse.to)];
       const st = (scn.stations || {})[parse.to];
-      if (st && st.offNetReply) say(s, parse.to, st.offNetReply, { offNet: true });
+      if (has(point.redirect || {}, parse.to)) {
+        if (point.redirect[parse.to]) say(s, parse.to, point.redirect[parse.to], { offNet: true });
+        else pushLine(s, { note: 'אין תשובה', slow: true });
+      } else if (st && st.offNetReply) say(s, parse.to, st.offNetReply.replace('{caller}', caller), { offNet: true });
       else say(s, rules(scn).commander || caller, rules(scn).offNetReply || (scn.seat + ' כאן ' + caller + ', חדל קשקשת ברשת, סוף.'), { offNet: true });
       return parse;
     }
@@ -681,13 +799,22 @@
     // "אמור שנית" מהשחקן: התחנה חוזרת על ההודעה
     if (hasTerm(parse.body, 'אמור שנית')) { repeatLast(s, e); return parse; }
 
-    let opt = point.options.find(function (o) { return matchOption(o, parse); });
+    // דיבור רגיל: לפי הניסוחים (say). אחרת: לפי המילים הנדרשות (match), כמו תמיד.
+    const plain = isPlain(scn) && sayPhrases(point).length > 0;
+    let many = false;
+    const find = function (p) {
+      if (!plain) return point.options.find(function (o) { return matchOption(o, p); });
+      const r = pickOption(point.options, p.body);
+      many = many || r.many;
+      return r.opt;
+    };
+    let opt = find(parse);
     // "רות" במקום "היישר" (או הפוך): עובר, עם הערה בסוף (nadbar-for-claude.md סעיף 9: אישור סביר = אזהרה)
     if (!opt) {
       const swap = { 'רות': 'היישר', 'היישר': 'רות' };
       if (parse.body.some(function (w) { return has(swap, w); })) {
         const alt = Object.assign({}, parse, { body: parse.body.map(function (w) { return has(swap, w) ? swap[w] : w; }) });
-        opt = point.options.find(function (o) { return matchOption(o, alt); });
+        opt = find(alt);
         if (opt) {
           const w = err('WRONG_ACK');
           parse.warnings.push(w);
@@ -701,11 +828,23 @@
         s.waiting = { id: e.id, calls: 0 }; // השעון של "המתן" (waitCall)
         return parse;
       }
-      parse.errors.push(err('NO_OPTION_MATCH', { point: e.expect.point, body: parse.body }));
+      // נכון, אבל נאמר בגלוי ("הגענו"): התחנה לא עונה על זה בקשר
+      if (point.notInClear && pickOption([point.notInClear], parse.body).opt) {
+        parse.errors.push(err('CLEAR_SPEECH'));
+        parse.ok = false; entry.valid = false;
+        say(s, caller, point.notInClear.text, { again: true, reasons: parse.errors });
+        return parse;
+      }
+      parse.errors.push(err(!plain ? 'NO_OPTION_MATCH' : many ? 'AMBIGUOUS' : 'NOT_UNDERSTOOD', { point: e.expect.point, body: parse.body }));
       parse.ok = false;
       entry.valid = false;
       say(s, caller, point.fallback || (scn.seat + ' כאן ' + caller + ', אמור שנית, עבור.'), { again: true, reasons: parse.errors });
       return parse;
+    }
+    if (opt.sayClear && !pickOption([{ say: opt.say }], parse.body).opt) {
+      const w = err('CLEAR_SPEECH');
+      parse.warnings.push(w);
+      s.warnings.push({ point: e.expect.point, text: text, code: w.code, message: w.message });
     }
     resolve(s, e, opt);
     return parse;
@@ -720,7 +859,7 @@
     const e = s.pending;
     if (!e || !s.waiting || s.waiting.id !== e.id) return null;
     const nr = pointOf(s, e).noResponse || {};
-    if (s.waiting.calls >= WAIT_CALLS && nr.id) {
+    if (s.waiting.calls >= WAIT_CALLS && nr.id && !rules(s.scn).askAgainAfter) {
       s.waiting = null;
       s.log.push({ type: 'player', t: s.t, text: '(לא חזר לרשת)', valid: true, skipped: true });
       resolve(s, e, nr);
@@ -755,6 +894,19 @@
     }
     resolve(s, e, nr);
     return true;
+  }
+
+  /* הסבר ליד קוד בפעם הראשונה שהוא נשמע (rules.hintCodes): { מקום ביומן: [{ word, meaning }] } */
+  function codeHints(s) {
+    const out = {};
+    if (!rules(s.scn).hintCodes) return out;
+    const left = [].concat.apply([], Object.keys(s.scn.card || {}).map(function (k) { return s.scn.card[k]; }));
+    s.log.forEach(function (l, i) {
+      if (l.type !== 'msg') return;
+      const body = tokenize(l.text);
+      for (let k = left.length - 1; k >= 0; k--) if (hasTerm(body, left[k].word)) (out[i] = out[i] || []).push(left.splice(k, 1)[0]);
+    });
+    return out;
   }
 
   /* ---------- עזרה: "מה אני אמור לומר?" ----------
@@ -830,7 +982,8 @@
     unpack: unpack,
     normalize: normalize, tokenize: tokenize, buildLexicon: buildLexicon,
     parseMessage: parseMessage, matchOption: matchOption, hasTerm: hasTerm, clockLabel: clockLabel,
-    createSession: createSession, submit: submit, skip: skip, canSkip: canSkip, helpFor: helpFor, waitCall: waitCall,
+    createSession: createSession, historyOf: historyOf, submit: submit, skip: skip, canSkip: canSkip, helpFor: helpFor, waitCall: waitCall,
+    codeHints: codeHints, isPlain: isPlain, sayPhrases: sayPhrases, pickOption: pickOption, knownWords: knownWords,
     vocabulary: vocabulary, snapWords: snapWords, soundKey: soundKey,
     currentPoint: currentPoint, netOf: netOf, netLabel: netLabel, defaultNet: defaultNet,
     MESSAGES: MESSAGES, PROCESS_PHRASES: PROCESS_PHRASES, NUMBER_WORDS: NUMBER_WORDS

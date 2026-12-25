@@ -1,5 +1,6 @@
 {
  "scenarios": [
-  "tik-01"
+  "tik-01",
+  "tik-02"
  ]
 }

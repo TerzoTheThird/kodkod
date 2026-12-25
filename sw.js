@@ -3,11 +3,13 @@
  * רשת קודם: כשיש חיבור תמיד מקבלים את הגרסה החדשה, והעותק מתעדכן. בלי חיבור, העותק.
  * כשמשנים את רשימת הקבצים כאן, מעלים את מספר הגרסה ב-CACHE.
  */
-const CACHE = 'kodkod-v16';
+importScripts('src/recall.js', 'src/notify.js'); // בחירת השאלה להתראה היומית
+
+const CACHE = 'kodkod-v18';
 
 const CORE = [
   './', 'index.html', 'manifest.webmanifest',
-  'src/style.css', 'src/engine.js', 'src/wiki.js', 'src/recall.js', 'src/leaders.js', 'src/sound.js', 'src/app.js', 'vendor/marked.min.js',
+  'src/style.css', 'src/engine.js', 'src/wiki.js', 'src/recall.js', 'src/leaders.js', 'src/notify.js', 'src/log.js', 'src/mail.js', 'src/sound.js', 'src/app.js', 'vendor/marked.min.js',
   'data/dictionary.json', 'content/welcome.md', 'content/recall.md', 'content/leaders.md', 'content/changes.md', 'content/author.md', 'icons/arafel/concordia.svg', 'icons/arafel/marca.svg',
   'icons/author/vader.svg', 'icons/author/maul.svg', 'icons/author/papa2.svg', 'icons/author/papa3.svg', 'icons/author/doom.svg', 'icons/author/punisher.svg', 'icons/author/truth.svg', 'icons/author/drawing.webp', 'icons/author/drawing-mustache.webp',
   'scenarios/index.json', 'wiki/index.json',
@@ -66,4 +68,39 @@ self.addEventListener('fetch', function (event) {
       return Response.error();
     }
   })());
+});
+
+/* ---------- התראה יומית (src/notify.js) ----------
+ * השרת שולח הודעה ריקה, והשאלה נבחרת כאן. חייבים להציג משהו בכל פעם: אייפון מבטל הרשאה למי שלא מציג. */
+self.addEventListener('push', function (event) {
+  event.waitUntil(KodKodNotify.pick(KodKodRecall).catch(function () { return null; }).then(function (q) {
+    return self.registration.showNotification('השאלה היומית', {
+      body: q ? q.q : 'החזרה היומית מחכה לך ב-Vermilion.',
+      tag: 'daily', renotify: true, lang: 'he', dir: 'rtl', icon: 'icons/icon-192.png', data: { id: q ? q.id : '' }
+    });
+  }));
+});
+
+self.addEventListener('notificationclick', function (event) {
+  event.notification.close();
+  event.waitUntil((async function () {
+    // הלחיצה נשמרת, והדף קורא אותה: עובד גם אם האפליקציה הייתה סגורה וגם אם נפתחה בלי הכתובת המלאה
+    await KodKodNotify.put('tap', { id: (event.notification.data || {}).id || '', at: Date.now() }).catch(function () {});
+    const home = new URL('./', self.registration.scope).pathname;
+    const open = (await self.clients.matchAll({ type: 'window' })).find(function (c) {
+      const p = new URL(c.url).pathname;
+      return p === home || p === home + 'index.html'; // לא חלון של ערפל, שיושב באותה תיקייה
+    });
+    if (open) {
+      try { await open.focus(); open.postMessage('daily'); return; } catch (e) { /* אי אפשר להביא לחזית: פותחים חדש */ }
+    }
+    await self.clients.openWindow('./');
+  })());
+});
+
+// הדפדפן החליף את כתובת הדחיפה: נרשמים מחדש, בלי לחכות שהקורא ייכנס
+self.addEventListener('pushsubscriptionchange', function (event) {
+  event.waitUntil(KodKodNotify.get('settings').then(function (s) {
+    if (s) return KodKodNotify.register(self.registration, s.hour, s.endpoint);
+  }).catch(function () { /* האתר ינסה שוב בכניסה הבאה (dailySync) */ }));
 });

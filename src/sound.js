@@ -131,7 +131,7 @@
   // אות שמתנדנד קצת בזמן קליטה
   function crackle() {
     if (!rx) return;
-    rx.gain.gain.setTargetAtTime(LEVEL.rx * (0.7 + Math.random() * 0.5), now(), 0.04);
+    rx.gain.gain.setTargetAtTime(rxLevel * (0.7 + Math.random() * 0.5), now(), 0.04);
     crackleTimer = setTimeout(crackle, 90 + Math.random() * 180);
   }
 
@@ -142,10 +142,13 @@
     if (!on) rxEnd(true);
   }
 
-  function rxStart() {
+  // loud: רעש חזק ברשת (ירי, קליטה גרועה)
+  let rxLevel = LEVEL.rx;
+  function rxStart(loud) {
+    rxLevel = LEVEL.rx * (loud ? 1.8 : 1);
     if (!live() || !enabled) return;
     click(LEVEL.click);
-    ramp(rx, LEVEL.rx, 0.04);
+    ramp(rx, rxLevel, 0.04);
     if (!crackleTimer) crackleTimer = setTimeout(crackle, 120);
   }
 
