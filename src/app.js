@@ -6,7 +6,7 @@
   const K = window.KodKod;
   const S = window.KodKodSound;
   const VERSION = '1.88'; // מעלים כשמעדכנים את האתר עם שינוי שהשחקן רואה
-  const BUILD = '25.12.26 · dabd906+'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
+  const BUILD = '25.12.26 · 98fea8d+'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
   const DEV = /[?&]dev=1/.test(location.search);
   const FAST = /[?&]fast=1/.test(location.search);
   const appEl = document.getElementById('app');
@@ -86,11 +86,8 @@
     return scenarios.some(function (s) { return (s.spoilerPages || []).indexOf(path) !== -1 && !revealed(s.id); });
   }
 
-  // ערך נעול שהשם שלו הוא הקרב עצמו ("חץ שחור"): גם השם מוסתר, בכל מקום, עד שמשחקים או פותחים בכל זאת (25.12).
-  // "מלחמת..." נשאר גלוי: מלחמה שלמה לא מגלה איזה קרב מחכה בתיק.
-  function nameHidden(p) { return spoilerLocked(p.path) && !/^מלחמת\s/.test(p.title); }
-  function shownTitle(p) { return nameHidden(p) ? 'ערך נעול' : p.title; }
-  function reportPage() { const p = wiki && wiki.byPath && wiki.byPath.get(wikiPage); return p && nameHidden(p) ? shownTitle(p) : wikiPage; } // גם הדיווח מוצג לשחקן
+  /* ערך נעול מופיע בשמו (Asper 25.12). כמה ערכים נעולים וכמה תיקים, אז השם לא אומר איזה קרב מחכה באיזה תיק.
+   * לכן אף טקסט ליד ערך נעול לא מציין מספר של תיק. */
 
   /* ---------- ניווט תחתון ---------- */
 
@@ -252,7 +249,7 @@
     r.unshift(path); store.set(RECENT_KEY, r.slice(0, 8));
   }
   const byHe = function (a, b) { return a.localeCompare(b, 'he', { numeric: true }); };
-  const byTitle = function (a, b) { return byHe(shownTitle(a), shownTitle(b)); };
+  const byTitle = function (a, b) { return byHe(a.title, b.title); };
   function folderNode(path) {
     let node = W.tree(wiki);
     String(path).split('/').filter(Boolean).forEach(function (seg) { node = node && node.folders[seg]; });
@@ -298,7 +295,7 @@
   function pageButton(p, snippet, locked) {
     const b = btn('wiki-item' + (readMap()[p.path] ? ' read' : ''), null, function () { openWiki(p.path); });
     const m = meta().get(p.path);
-    b.appendChild(el('span', 'wiki-title', shownTitle(p) + (locked && !nameHidden(p) ? ' (נעול)' : '')));
+    b.appendChild(el('span', 'wiki-title', p.title + (locked ? ' (נעול)' : '')));
     const s = snippet != null ? snippet : (locked ? 'ספוילר לתיק שעוד לא שיחקת.' : m.snip);
     if (s) b.appendChild(el('span', 'wiki-snippet', s));
     const foot = el('span', 'wiki-foot');
@@ -355,8 +352,7 @@
     wrap.appendChild(sw);
 
     if (W.norm(wikiQuery).length >= 2) {
-      const res = W.search(wiki, wikiQuery, function (p) { return spoilerLocked(p.path); })
-        .filter(function (r) { return !nameHidden(r.page); }); // חיפוש השם לא מגלה שיש ערך כזה
+      const res = W.search(wiki, wikiQuery, function (p) { return spoilerLocked(p.path); });
       wrap.appendChild(el('div', 'vm-label', res.length ? res.length + ' תוצאות' : 'לא נמצא כלום'));
       const list = el('div', 'wiki-cards');
       res.slice(0, 40).forEach(function (r) { list.appendChild(pageButton(r.page, r.snippet || null, r.locked)); });
@@ -371,7 +367,7 @@
     const last = recent[0];
     if (last) {
       const c = btn('panel vm-action', null, function () { openWiki(last.path); });
-      c.append(el('h3', null, read[last.path] ? 'קראת לאחרונה' : 'להמשיך לקרוא'), el('div', 'vm-action-title', shownTitle(last)),
+      c.append(el('h3', null, read[last.path] ? 'קראת לאחרונה' : 'להמשיך לקרוא'), el('div', 'vm-action-title', last.title),
         el('span', 'muted small', W.displayFolder(last.folder).join(' › ')));
       row.appendChild(c);
     }
@@ -404,7 +400,7 @@
       const tile = btn('vm-folder tint-' + tt.tint, null, function () { openWiki('dir:' + name); });
       const subs = Object.keys(root.folders[name].folders).sort(byHe);
       tile.append(el('span', 'vm-code', tt.code), el('span', 'vm-fname', name),
-        el('span', 'vm-fsub', subs.length ? subs.slice(0, 3).join(' · ') + (subs.length > 3 ? ' …' : '') : all.slice(0, 3).map(shownTitle).join(' · ')));
+        el('span', 'vm-fsub', subs.length ? subs.slice(0, 3).join(' · ') + (subs.length > 3 ? ' …' : '') : all.slice(0, 3).map(function (p) { return p.title; }).join(' · ')));
       const pr = el('span', 'vm-fprog'); const pf = el('i');
       pf.style.width = Math.round(100 * done / all.length) + '%';
       pr.appendChild(pf);
@@ -501,7 +497,7 @@
     });
     const tt = tintOf(segs[0] || '');
     const head = el('header', 'vm-phead tint-' + tt.tint);
-    head.append(crumbs, el('h2', null, shownTitle(p)));
+    head.append(crumbs, el('h2', null, p.title));
     wrap.appendChild(head);
 
     if (spoilerLocked(p.path)) {
@@ -586,12 +582,12 @@
     const nav = el('div', 'vm-next');
     if (i > 0) {
       const b = btn('vm-sib', null, function () { openWiki(sib[i - 1].path); });
-      b.append(el('span', 'muted small', '› הקודם'), el('span', null, shownTitle(sib[i - 1])));
+      b.append(el('span', 'muted small', '› הקודם'), el('span', null, sib[i - 1].title));
       nav.appendChild(b);
     } else nav.appendChild(el('span'));
     if (i < sib.length - 1) {
       const b = btn('vm-sib next', null, function () { openWiki(sib[i + 1].path); });
-      b.append(el('span', 'muted small', 'הבא ‹'), el('span', null, shownTitle(sib[i + 1])));
+      b.append(el('span', 'muted small', 'הבא ‹'), el('span', null, sib[i + 1].title));
       nav.appendChild(b);
     }
     wrap.appendChild(nav);
@@ -1383,7 +1379,7 @@
       body.tabIndex = 0; // נגלל גם במקלדת
       secs.forEach(function (s) {
         if (secs.length > 1) body.appendChild(el('h3', null, s.title));
-        body.appendChild(changeList(s));
+        body.appendChild(changeList(s, true));
       });
       const ok = btn('btn', 'הבנתי', close);
       const all = btn('whatsnew', 'כל העדכונים ›', function () { close(); go('changes'); });
@@ -1423,8 +1419,9 @@
         const parts = h[1].split('·').map(function (x) { return x.trim(); });
         out.push({ title: parts[0], date: parts[1] || '', arafel: /ערפל/.test(h[1]), items: [] });
       } else if (it && out.length) {
-        const m = it[1].match(/^(ערפל|Vermilion):\s*(.+)$/);
-        out[out.length - 1].items.push({ text: m ? m[2] : it[1], tag: m ? m[1] : '', arafel: !!m && m[1] === 'ערפל' });
+        const quiet = /^\(רק בעמוד\)\s*/.test(it[1]), text = it[1].replace(/^\(רק בעמוד\)\s*/, '');
+        const m = text.match(/^(ערפל|Vermilion):\s*(.+)$/);
+        out[out.length - 1].items.push({ text: m ? m[2] : text, tag: m ? m[1] : '', arafel: !!m && m[1] === 'ערפל', quiet: quiet });
       }
     });
     return out;
@@ -1436,9 +1433,10 @@
       .then(function (t) { changes = parseChanges(t); }, function () { changes = screen === 'changes' ? 'error' : null; })
       .then(function () { if (screen === 'changes') draw(); });
   }
-  function changeList(sec) {
+  function changeList(sec, popup) { // שורה שמתחילה ב"(רק בעמוד)" לא נכנסת לחלון הקופץ
     const ul = el('ul');
     sec.items.forEach(function (it) {
+      if (popup && it.quiet) return;
       const li = el('li', it.arafel ? 'arafel' : null);
       if (it.tag) li.appendChild(el('span', 'chg-tag', it.tag));
       li.appendChild(document.createTextNode(it.text));
@@ -2463,7 +2461,7 @@
     return btn('report-link', 'משהו לא עובד?', function () { S.ui('click'); window.KodKodLog.open(); });
   }
   window.KodKodLog.context = function () {
-    const L = ['גרסה: ' + VERSION + ' · ' + BUILD, 'איפה: ' + screen + (screen === 'wiki' && wikiPage ? ' › ' + reportPage() : '')];
+    const L = ['גרסה: ' + VERSION + ' · ' + BUILD, 'איפה: ' + screen + (screen === 'wiki' && wikiPage ? ' › ' + wikiPage : '')];
     if (session) {
       L.push('', '=== הקרב הפתוח: ' + scn.id + ', ' + fmtT(clockT()) + ' ===');
       session.log.slice(0, shown).filter(function (l) { return l.type !== 'outcome'; }).slice(-20).forEach(function (l) {
