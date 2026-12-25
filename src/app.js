@@ -6,7 +6,7 @@
   const K = window.KodKod;
   const S = window.KodKodSound;
   const VERSION = '1.88'; // מעלים כשמעדכנים את האתר עם שינוי שהשחקן רואה
-  const BUILD = '25.12.26 · c6c09dc+'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
+  const BUILD = '25.12.26 · 0c79811+'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
   const DEV = /[?&]dev=1/.test(location.search);
   const FAST = /[?&]fast=1/.test(location.search);
   const appEl = document.getElementById('app');
@@ -1351,10 +1351,16 @@
     if (enter && newsWaiting()) newsPopup(anim.indexOf('home-boot') !== -1 ? 2200 : 500);
   }
 
-  /* "מה חדש" קופץ פעם אחת לכל אדם אחרי כל עדכון (Asper 25.12), רק עם הקטע של הגרסה הנוכחית.
+  /* "מה חדש" קופץ פעם אחת לכל אדם אחרי כל עדכון (Asper 25.12), עם כל הגרסאות שעלו מאז הפעם הקודמת
+   * שראה, כי לפעמים שני עדכונים יוצאים צמוד. לא אחורה מ-NEWS_FROM: עד אז לא היה חלון קופץ, והרשימה הייתה ארוכה מדי.
    * מי שנכנס לאתר בפעם הראשונה לא רואה אותו: הוא לא יודע מה היה קודם (skipNewsForNewcomer).
    * גרסה בלי קטע ב-changes.md, או טעינה שנכשלה: לא קופץ כלום, וינסה שוב בכניסה הבאה. */
   const NEWS_SEEN = 'kodkod.changes.seen';
+  const NEWS_FROM = 1.86;
+  function newsSections() {
+    const since = Math.max(NEWS_FROM, parseFloat(store.get(NEWS_SEEN, '')) || 0);
+    return changes.filter(function (s) { const v = parseFloat(s.title); return v > since && v <= parseFloat(VERSION); });
+  }
   function newsWaiting() { return store.get(NEWS_SEEN, '') !== VERSION; }
   function skipNewsForNewcomer() {
     if (!store.get('kodkod.welcomed', false) && !store.get(NEWS_SEEN, '')) store.set(NEWS_SEEN, VERSION);
@@ -1362,8 +1368,8 @@
   function newsPopup(delay) {
     const wait = new Promise(function (done) { setTimeout(done, delay); });
     Promise.all([loadChanges(), wait]).then(function () {
-      const sec = Array.isArray(changes) && changes.find(function (s) { return s.title === VERSION; });
-      if (!sec || screen !== 'cases' || !newsWaiting() || document.querySelector('.news')) return;
+      const secs = Array.isArray(changes) ? newsSections() : [];
+      if (!secs.some(function (s) { return s.title === VERSION; }) || screen !== 'cases' || !newsWaiting() || document.querySelector('.news')) return;
       store.set(NEWS_SEEN, VERSION);
       document.querySelectorAll('.whatsnew-dot').forEach(function (d) { d.remove(); });
       const box = el('div', 'news');
@@ -1373,14 +1379,24 @@
       const card = el('div', 'news-card');
       const head = el('div', 'news-head');
       head.append(el('h2', null, 'מה חדש'), el('span', null, 'גרסה ' + VERSION));
+      const body = el('div', 'news-body');
+      body.tabIndex = 0; // נגלל גם במקלדת
+      secs.forEach(function (s) {
+        if (secs.length > 1) body.appendChild(el('h3', null, s.title));
+        body.appendChild(changeList(s));
+      });
       const ok = btn('btn', 'הבנתי', close);
       const all = btn('whatsnew', 'כל העדכונים ›', function () { close(); go('changes'); });
-      card.append(head, changeList(sec), ok, all);
+      card.append(head, body, ok, all);
       box.appendChild(card);
       box.addEventListener('click', function (e) { if (e.target === box) close(); });
       function key(e) {
         if (e.key === 'Escape') close();
-        else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === ok ? all : ok).focus(); } // נשארים בחלון
+        else if (e.key === 'Tab') {
+          e.preventDefault();
+          const stops = [body, ok, all], i = stops.indexOf(document.activeElement);
+          stops[(i + (e.shiftKey ? 2 : 1)) % 3].focus();
+        } // נשארים בחלון
       }
       function close() {
         document.removeEventListener('keydown', key);
