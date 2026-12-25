@@ -6,7 +6,7 @@
   const K = window.KodKod;
   const S = window.KodKodSound;
   const VERSION = '1.88'; // מעלים כשמעדכנים את האתר עם שינוי שהשחקן רואה
-  const BUILD = '25.12.26 · 0c79811+'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
+  const BUILD = '25.12.26 · dabd906+'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
   const DEV = /[?&]dev=1/.test(location.search);
   const FAST = /[?&]fast=1/.test(location.search);
   const appEl = document.getElementById('app');
