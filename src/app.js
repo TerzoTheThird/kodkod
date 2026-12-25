@@ -5,8 +5,8 @@
   'use strict';
   const K = window.KodKod;
   const S = window.KodKodSound;
-  const VERSION = '1.87'; // מעלים כשמעדכנים את האתר עם שינוי שהשחקן רואה
-  const BUILD = '25.12.26 · 6460fb4+'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
+  const VERSION = '1.88'; // מעלים כשמעדכנים את האתר עם שינוי שהשחקן רואה
+  const BUILD = '25.12.26 · c6c09dc+'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
   const DEV = /[?&]dev=1/.test(location.search);
   const FAST = /[?&]fast=1/.test(location.search);
   const appEl = document.getElementById('app');
