@@ -5,8 +5,8 @@
   'use strict';
   const K = window.KodKod;
   const S = window.KodKodSound;
-  const VERSION = '1.88'; // מעלים כשמעדכנים את האתר עם שינוי שהשחקן רואה
-  const BUILD = '25.12.26 · 98fea8d+'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
+  const VERSION = '1.9'; // מעלים כשמעדכנים את האתר עם שינוי שהשחקן רואה
+  const BUILD = '29.12.26 · 954d73a+'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
   const DEV = /[?&]dev=1/.test(location.search);
   const FAST = /[?&]fast=1/.test(location.search);
   const appEl = document.getElementById('app');
@@ -1324,6 +1324,8 @@
     help.appendChild(btn('help', 'על המחבר(ים)', function () { S.ui('click'); go('author'); })); // גם למעלה: למטה צריך לגלול כדי לראות (Maul 22.12: "אני לא רואה את זה?")
     inner.appendChild(help);
 
+    if (BARZELAN) inner.appendChild(barzelanStrip());
+
     const s = el('div', 'sect');
     s.append(el('span', null, 'מה כבר יכול להשתבש?'), el('span', 'num', '01'));
     inner.appendChild(s);
@@ -1345,6 +1347,26 @@
     root.appendChild(reportLink());
     root.appendChild(el('div', 'version', 'קודקוד ' + VERSION + ' · ' + BUILD));
     if (enter && newsWaiting()) newsPopup(anim.indexOf('home-boot') !== -1 ? 2200 : 500);
+  }
+
+  /* ---------- ברזלן (Asper 28.12) ----------
+   * המשחק עצמו ב-src/barzelan.js. BARZELAN = false מסתיר את הכניסה מכולם. */
+  const BARZELAN = true;
+  function barzelanStrip() {
+    const t = window.KodKodBarzelan.today(), done = t.state === 'done';
+    const b = btn('bz-strip' + (done ? ' done' : ''), null, function () { S.ui('click'); go('barzelan'); });
+    b.innerHTML = done ? t.badge : '';
+    const text = el('span');
+    text.append(el('b', null, 'ברזלן · היום'),
+      el('small', null, !done ? 'חמש שאלות, 20 שניות לכל אחת' : (t.best ? 'הדרגה שלך: ' + t.best : 'הפעם בלי דרגה') + '. הבא מחר'));
+    b.append(text, el('i', null, done ? 'לסיכום' : t.state === 'open' ? 'להמשיך' : 'לשחק'));
+    return b;
+  }
+  function drawBarzelan(root) {
+    window.KodKodBarzelan.mount(root, {
+      sound: { on: function () { return S.enabled; }, toggle: function () { S.setEnabled(!S.enabled); store.set('kodkod.sound', S.enabled); } },
+      exit: function () { S.ui('click'); go('cases'); }
+    });
   }
 
   /* "מה חדש" קופץ פעם אחת לכל אדם אחרי כל עדכון (Asper 25.12), עם כל הגרסאות שעלו מאז הפעם הקודמת
@@ -2488,6 +2510,7 @@
     });
     const winY = window.scrollY, sameScreen = drawnScreen === screen;
 
+    window.KodKodBarzelan.unmount();
     appEl.textContent = '';
     appEl.classList.remove('full');
     if (screen === 'cases') drawCases(appEl);
@@ -2499,6 +2522,7 @@
     else if (screen === 'wiki') drawWiki(appEl);
     else if (screen === 'changes') drawChanges(appEl);
     else if (screen === 'author') drawAuthor(appEl);
+    else if (screen === 'barzelan') drawBarzelan(appEl);
     drawNav();
 
     appEl.querySelectorAll('[data-scroll]').forEach(function (n) {

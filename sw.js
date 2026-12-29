@@ -5,12 +5,12 @@
  */
 importScripts('src/recall.js', 'src/notify.js'); // בחירת השאלה להתראה היומית
 
-const CACHE = 'kodkod-v18';
+const CACHE = 'kodkod-v19';
 
 const CORE = [
   './', 'index.html', 'manifest.webmanifest',
-  'src/style.css', 'src/engine.js', 'src/wiki.js', 'src/recall.js', 'src/leaders.js', 'src/notify.js', 'src/log.js', 'src/mail.js', 'src/sound.js', 'src/app.js', 'vendor/marked.min.js',
-  'data/dictionary.json', 'content/welcome.md', 'content/recall.md', 'content/leaders.md', 'content/changes.md', 'content/author.md', 'icons/arafel/concordia.svg', 'icons/arafel/marca.svg',
+  'src/style.css', 'src/engine.js', 'src/wiki.js', 'src/recall.js', 'src/leaders.js', 'src/notify.js', 'src/log.js', 'src/mail.js', 'src/sound.js', 'src/barzelan.css', 'src/barzelan-match.js', 'src/barzelan.js', 'src/app.js', 'vendor/marked.min.js',
+  'data/dictionary.json', 'content/welcome.md', 'content/recall.md', 'content/leaders.md', 'content/changes.md', 'content/author.md', 'content/barzelan.json', 'icons/arafel/concordia.svg', 'icons/arafel/marca.svg',
   'icons/author/vader.svg', 'icons/author/maul.svg', 'icons/author/papa2.svg', 'icons/author/papa3.svg', 'icons/author/doom.svg', 'icons/author/punisher.svg', 'icons/author/truth.svg', 'icons/author/drawing.webp', 'icons/author/drawing-mustache.webp',
   'scenarios/index.json', 'wiki/index.json',
   'sounds/static.mp3', 'sounds/squelch.mp3',

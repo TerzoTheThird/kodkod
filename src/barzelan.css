@@ -1,0 +1,126 @@
+/* ברזלן: הכניסה ממסך הבית (.bz-strip) והמשחק עצמו (.bz). הצבעים והגופן מ-style.css */
+
+/* ---------- הפס במסך הבית ---------- */
+.bz-strip { position: relative; display: flex; align-items: center; gap: 14px; width: calc(100% - 40px); margin: 18px 20px 0; padding: 10px 14px; background: var(--card); border: 1px solid var(--accent-dim); border-radius: 10px; text-align: start; transition: border-color .2s; }
+.bz-strip:hover { border-color: var(--accent); }
+.bz-strip > span { flex: 1; min-width: 0; line-height: 1.35; }
+.bz-strip b { display: block; color: var(--accent); }
+.bz-strip small { display: block; color: var(--muted); font-size: .8rem; }
+.bz-strip i { flex: none; font-style: normal; font-weight: bold; background: var(--cta); color: #0c0908; border-radius: 7px; padding: 8px 16px; }
+.bz-strip.done i { background: none; color: var(--text); border: 1px solid var(--line2); font-weight: normal; }
+.bz-strip .bz-slide { flex: none; width: 21px; height: 43px; }
+.home-in .bz-strip { animation: rise .5s cubic-bezier(.2,.7,.3,1) .2s backwards; }
+.home-boot .bz-strip { animation-delay: 1.65s; }
+
+.bz-slide { background: #b3b297; fill: #145a41; stroke: none; border-radius: 2px; }
+.bz-slide .ol path { stroke: #b3b297; stroke-width: .7; stroke-linejoin: round; }
+
+/* ---------- המשחק ---------- */
+.bz { --glow: .12; --tint: var(--accent); position: relative; min-height: 100vh; min-height: 100dvh; margin-bottom: -72px; display: grid; grid-template-rows: auto 1fr; overflow: clip; isolation: isolate; background: var(--bg); }
+.bz::before { content: ''; position: fixed; inset: 0; z-index: -2; background: radial-gradient(circle at 50% 46%, var(--tint) 0, transparent 62%); opacity: var(--glow); transition: opacity .5s; }
+.bz-wave { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+.bz-rays { position: fixed; left: 50%; top: 46%; width: 260vmax; height: 260vmax; margin: -130vmax; z-index: -2; opacity: 0; background: repeating-conic-gradient(#ff5a40 0 9deg, #e8412a 9deg 18deg); transition: opacity .35s; }
+.bz p { margin: 0 auto; max-width: 36ch; }
+.bz .btn { width: auto; min-height: 48px; padding: 10px 22px; transition: transform .12s; }
+.bz .btn:active { transform: scale(.95); }
+.bz .btn.ghost { background: var(--card); }
+.bz button:focus-visible { outline: 2px solid var(--soft); outline-offset: 2px; }
+
+.bz-bar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 12px max(4vw, 16px); }
+.bz-back { background: none; border: 0; padding: 10px 0; color: var(--muted); font-size: .95rem; }
+.bz-mute { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; background: none; border: 1px solid var(--line2); border-radius: 8px; }
+.bz-mute svg { width: 22px; height: 22px; fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.bz-dots { display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 38px; }
+.bz-dots i { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line2); }
+.bz-dots i.now { border-color: var(--accent); }
+.bz-dots i.full { width: 16px; height: 32px; border: 0; border-radius: 2px; box-shadow: 0 0 0 2px var(--tint); }
+.bz-dots .bz-slide { display: block; width: 100%; height: 100%; }
+
+.bz-mid { display: grid; align-content: center; justify-items: center; text-align: center; width: 100%; max-width: 760px; margin: auto; padding: 8px max(5vw, 18px) 9vh; }
+.bz-mid h2 { margin: 0; font-weight: 900; line-height: 1.08; text-wrap: balance; }
+.bz-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+
+.bz-is-start h2 { font-size: clamp(3rem, 15vw, 5.6rem); color: var(--accent); }
+.bz-is-start p { margin: 14px auto 26px; font-size: 1.1rem; }
+.bz-is-start .btn { min-width: 180px; min-height: 58px; font-size: 1.3rem; }
+
+.bz-is-ask h2 { font-size: clamp(2rem, 8.6vw, 3.8rem); }
+.bz-is-ask h2 span { display: inline-block; animation: bz-word .5s cubic-bezier(.2,1.3,.4,1) both; animation-delay: calc(var(--i) * 70ms); }
+.bz .bz-more { margin: 12px auto 24px; color: #d9cbbd; line-height: 1.4; text-wrap: balance; }
+.bz-clock { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; width: 100%; max-width: 520px; margin-bottom: 12px; font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.bz-clock b { min-width: 34px; }
+.bz-clock span { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.bz-clock i { display: block; height: 100%; background: var(--soft); transform-origin: right; border-radius: 4px; }
+.bz-clock.hot b { color: var(--accent); }
+.bz-clock.hot i { background: var(--accent); }
+.bz form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; width: 100%; max-width: 520px; }
+.bz-in { min-height: 58px; padding: 0 14px; font: inherit; font-size: 1.2rem; color: var(--text); background: rgba(0,0,0,.8); border: 2px solid var(--line2); border-radius: 8px; }
+.bz-in:focus { border-color: var(--accent); outline: 0; }
+.bz-in::placeholder { color: var(--muted); }
+.bz form.shake { animation: bz-shake .4s; }
+.bz-say { min-height: 104px; margin-top: 18px; }
+.bz-say .bz-row { margin-top: 10px; }
+.bz-mean { display: block; font-size: 1.8rem; line-height: 1.2; }
+
+.bz-is-stage { cursor: pointer; }
+.bz-ins { height: min(36vh, 290px); }
+.bz-ins svg { height: 100%; width: auto; border-radius: 5px; overflow: visible; box-shadow: 0 0 0 6px var(--tint), 0 0 60px var(--tint); transition: box-shadow .2s; }
+.bz-top .bz-ins svg { box-shadow: 0 14px 40px rgba(0,0,0,.6); }
+.bz-ins .new { transform-box: fill-box; transform-origin: center; animation: bz-drop .3s cubic-bezier(.2,1.5,.4,1) both; }
+.bz-rank { font-size: clamp(3.6rem, 18vw, 6.6rem); font-weight: 900; line-height: 1.1; min-height: 1.1em; margin-top: 12px; animation: bz-tick .22s cubic-bezier(.2,1.5,.4,1); }
+.bz-res { display: grid; justify-items: center; min-height: 170px; margin-top: 8px; align-content: start; }
+.bz-res > * { animation: rise .45s both; }
+.bz-res b { font-size: 1.5rem; line-height: 1.25; }
+.bz .bz-res p { margin: 4px auto 16px; }
+.wait .bz-ins { animation: bz-hum .16s linear infinite; }
+.land .bz-ins { animation: bz-land .6s cubic-bezier(.2,1.5,.4,1); }
+
+/* רא"ל: כל המסך נצבע */
+.bz-top, .bz-top .bz-back { color: #140705; }
+.bz-top .bz-rays { opacity: 1; animation: bz-spin 60s linear infinite; }
+.bz-top .btn, .bz-top .bz-mute { color: #fff; background: #140705; border-color: #140705; }
+.bz-top .bz-mute svg { stroke: #fff; }
+.bz-top .bz-dots i { border-color: #140705; }
+
+.bz-is-end h2 { font-size: clamp(1.9rem, 8vw, 3rem); margin-bottom: 18px; }
+.bz-is-end ol { list-style: none; width: 100%; padding: 0; margin: 0 0 16px; display: grid; gap: 8px; }
+.bz-is-end li { display: grid; grid-template-columns: 27px minmax(0, 1fr) auto; gap: 14px; align-items: center; text-align: start; padding: 7px 14px; background: rgba(27,21,18,.92); border-radius: 10px; animation: rise .5s both; animation-delay: calc(var(--i) * .12s); }
+.bz-is-end li .bz-slide { width: 25px; height: 50px; }
+.bz-is-end li small { display: block; color: var(--muted); font-size: .82rem; }
+.bz-is-end li strong { font-size: 1.3rem; }
+.bz-is-end li { border-inline-start: 5px solid var(--tint); }
+.bz-is-end li.best { background: var(--tint); color: #140705; }
+.bz-is-end li.best small { color: inherit; }
+.bz-squares { display: flex; gap: 5px; margin: 6px 0 14px; }
+.bz-squares i { width: 26px; height: 26px; border-radius: 4px; background: var(--tint); }
+.bz-share { min-width: 230px; }
+.bz .bz-shared { margin-top: 12px; color: var(--muted); font-size: .9rem; }
+.bz-shared textarea { display: block; width: 100%; margin-top: 8px; font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line2); border-radius: 8px; padding: 10px; }
+.bz-is-end .bz-row { margin-top: 16px; }
+.bz-again { margin-top: 18px; background: none; border: 0; border-bottom: 1px dashed var(--line2); padding: 6px 0 2px; color: var(--muted); font-size: .85rem; }
+
+.bz-all { width: 100%; margin-top: 26px; text-align: start; }
+.bz-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.bz-tabs button { min-height: 44px; padding: 6px 14px; background: var(--card2); border: 1px solid var(--line2); border-radius: 8px; }
+.bz-tabs button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #140705; font-weight: bold; }
+.bz-all section { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 14px; padding: 14px; margin-bottom: 8px; background: rgba(27,21,18,.95); border-radius: 10px; }
+.bz-all section .bz-slide { width: 34px; height: 70px; }
+.bz-all h3 { margin: 0 0 6px; font-size: 1.25rem; }
+.bz-all h3 small { color: var(--muted); font-size: .9rem; font-weight: normal; }
+.bz-all section p { margin: 0; max-width: none; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.bz-all mark { background: var(--accent); color: #140705; font-weight: bold; border-radius: 6px; padding: 0 8px; }
+.bz-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@keyframes bz-word { from { opacity: 0; transform: translateY(38px) rotate(4deg); } }
+@keyframes bz-shake { 20% { transform: translateX(-9px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(3px); } }
+@keyframes bz-drop { from { opacity: 0; transform: translateY(-46px) scale(1.7); } }
+@keyframes bz-tick { from { transform: scale(.72); opacity: .3; } }
+@keyframes bz-hum { 25% { transform: translate(1.5px, -1px); } 75% { transform: translate(-1.5px, 1px); } }
+@keyframes bz-land { 35% { transform: scale(1.32); } }
+@keyframes bz-spin { to { transform: rotate(360deg); } }
+
+/* טלפון: השאלה למעלה, כדי שהמקלדת לא תסתיר את התשובה */
+@media (max-width: 600px) { .bz-is-ask { align-content: start; align-self: start; margin-top: 3vh; } .bz .bz-more { margin-bottom: 16px; } }
+/* מחשב: הפס לא נמתח על כל הרוחב */
+@media (min-width: 760px) { .bz-strip { width: 420px; } }
+@media (prefers-reduced-motion: reduce) { .bz *, .home-in .bz-strip { animation: none !important; transition: none !important; } }
