@@ -16,7 +16,7 @@
 .bz-slide .ol path { stroke: #b3b297; stroke-width: .7; stroke-linejoin: round; }
 
 /* ---------- המשחק ---------- */
-.bz { --glow: .12; --tint: var(--accent); position: relative; min-height: 100vh; min-height: 100dvh; margin-bottom: -72px; display: grid; grid-template-rows: auto 1fr; overflow: clip; isolation: isolate; background: var(--bg); }
+.bz { --glow: .12; --tint: var(--accent); position: relative; min-height: 100vh; min-height: 100dvh; margin-bottom: -72px; display: grid; grid-template-rows: auto 1fr auto; overflow: clip; isolation: isolate; background: var(--bg); }
 .bz::before { content: ''; position: fixed; inset: 0; z-index: -2; background: radial-gradient(circle at 50% 46%, var(--tint) 0, transparent 62%); opacity: var(--glow); transition: opacity .5s; }
 .bz-wave { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
 .bz-rays { position: fixed; left: 50%; top: 46%; width: 260vmax; height: 260vmax; margin: -130vmax; z-index: -2; opacity: 0; background: repeating-conic-gradient(#ff5a40 0 9deg, #e8412a 9deg 18deg); transition: opacity .35s; }
@@ -25,6 +25,37 @@
 .bz .btn:active { transform: scale(.95); }
 .bz .btn.ghost { background: var(--card); }
 .bz button:focus-visible { outline: 2px solid var(--soft); outline-offset: 2px; }
+
+/* ---------- עזרה ודיווח ---------- */
+.bz-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px; padding: 6px 16px max(18px, env(safe-area-inset-bottom)); }
+.bz-foot[hidden] { display: none; }
+.bz-foot button { min-height: 44px; padding: 0 4px; background: none; border: 0; color: var(--muted); font-size: .92rem; text-decoration: underline; text-underline-offset: 4px; }
+.bz-top .bz-foot button { color: #140705; }
+.bz-add { min-height: 44px; margin-top: 8px; padding: 0 16px; background: var(--card); border: 1px solid var(--line2); border-radius: 8px; color: var(--soft); font-size: .95rem; }
+.bz .bz-added { margin-top: 12px; color: var(--soft); }
+.bz-dlg { width: min(100% - 28px, 480px); max-height: calc(100dvh - 28px); margin: auto; padding: 18px; overflow-y: auto; background: var(--card2); color: var(--text); border: 1px solid var(--line2); border-radius: 12px; text-align: start; }
+.bz-dlg::backdrop { background: rgba(0,0,0,.78); }
+.bz-dlg[open] { animation: rise .25s both; }
+.bz-dlg-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.bz-dlg h2 { margin: 0; color: var(--accent); font-size: 1.45rem; font-weight: 900; }
+.bz-x { width: 44px; height: 44px; padding: 0; background: none; border: 1px solid var(--line2); border-radius: 8px; }
+.bz .bz-dlg p { max-width: none; margin: 0 0 12px; }
+.bz .bz-dlg .bz-lead { font-size: 1.1rem; }
+.bz-how { margin: 0 0 14px; padding-inline-start: 20px; display: grid; gap: 8px; }
+.bz-scale { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.bz-scale span { display: grid; justify-items: center; gap: 2px; font-size: .85rem; color: var(--muted); text-align: center; }
+.bz-scale .bz-slide { width: 30px; height: 62px; }
+.bz-scale b { color: var(--text); font-size: 1.05rem; }
+.bz .bz-dlg .btn { width: 100%; }
+.bz .bz-rep { grid-template-columns: minmax(0, 1fr); gap: 12px; max-width: none; }
+.bz-kind { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bz-kind button { min-height: 48px; padding: 4px 8px; background: var(--bg); border: 1px solid var(--line2); border-radius: 8px; }
+.bz-kind button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #140705; font-weight: bold; }
+.bz-rep label { display: grid; gap: 4px; }
+.bz-rep select, .bz-rep textarea { width: 100%; min-height: 48px; padding: 10px; font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line2); border-radius: 8px; resize: vertical; }
+.bz .bz-dlg .bz-small { margin: 0; color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
+.bz .bz-dlg .bz-status { margin: 0; }
+.bz .bz-dlg .bz-status:empty, .bz-mail:empty { display: none; }
 
 .bz-bar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 12px max(4vw, 16px); }
 .bz-back { background: none; border: 0; padding: 10px 0; color: var(--muted); font-size: .95rem; }

@@ -37,6 +37,33 @@
       (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2));
   }
 
+  // כמה טעויות מפרידות בין שתי מילים, עד 2. יותר מזה = 3
+  function typos(a, b) {
+    if (Math.abs(a.length - b.length) > 2) return 3;
+    let p2 = null, p = Array.from({ length: b.length + 1 }, function (x, i) { return i; });
+    for (let i = 1; i <= a.length; i++) {
+      const row = [i];
+      for (let j = 1; j <= b.length; j++) {
+        row[j] = Math.min(p[j] + 1, row[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (p2 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) row[j] = Math.min(row[j], p2[j - 2] + 1);
+      }
+      p2 = p; p = row;
+    }
+    return Math.min(3, p[b.length]);
+  }
+  // שתי טעויות בסך הכול (Asper 30.12: "אפאטשי" = אפאצ'י). שתיהן באותה מילה רק אם היא ארוכה, והאות הראשונה נכונה
+  function near2(a, b) {
+    if (a.length !== b.length) return false;
+    let sum = 0;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] === b[i]) continue;
+      const d = /\d/.test(a[i] + b[i]) ? 3 : typos(a[i], b[i]), size = Math.max(a[i].length, b[i].length);
+      if (d > 2 || a[i][0] !== b[i][0] || size < (d === 2 ? 6 : 4)) return false;
+      sum += d;
+    }
+    return sum <= 2;
+  }
+
   function bare(w) { return w.length > 3 ? w.replace(/^[הב]/, '') : w; }
   function same(a, b) { return a === b || bare(a) === b || bare(b) === a; }
   function covers(name, typed) { return typed.every(function (w) { return words(name).some(function (y) { return same(w, y); }); }); }
@@ -109,7 +136,9 @@
       });
       if (hit.length === 1) return hit[0];
     }
-    return null;
+    // שתי טעויות: רק כשיש תשובה אחת כזאת, כדי לא לנחש במקום השחקן
+    hit = list.filter(function (y) { return names(y).some(function (k) { return near2(t, words(k)); }); });
+    return hit.length === 1 ? hit[0] : null;
   }
 
   function answer(list, text, q) {

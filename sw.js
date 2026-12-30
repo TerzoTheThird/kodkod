@@ -5,7 +5,7 @@
  */
 importScripts('src/recall.js', 'src/notify.js'); // בחירת השאלה להתראה היומית
 
-const CACHE = 'kodkod-v19';
+const CACHE = 'kodkod-v20';
 
 const CORE = [
   './', 'index.html', 'manifest.webmanifest',
@@ -28,6 +28,10 @@ async function extraFiles() {
     const w = await (await fetch('wiki/index.json', { cache: 'no-store' })).json();
     Object.keys(w.assets || {}).forEach(function (k) { out.push(encodeURI(w.assets[k])); });
   } catch (e) { /* בלי ויקי */ }
+  try {
+    const b = await (await fetch('content/barzelan.json', { cache: 'no-store' })).json();
+    for (let i = 1; i <= b.days; i++) out.push('content/barzelan/' + i + '.json');
+  } catch (e) { /* בלי ברזלן */ }
   return out;
 }
 
