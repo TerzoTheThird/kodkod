@@ -31,8 +31,12 @@
 
   /* ---------- היום ---------- */
 
+  // אין משחק חדש בשבת (Asper 31.12). בשבת נשאר המשחק של יום שישי, והבא ביום ראשון. לפי התאריך במכשיר
+  function shabbat() { return new Date().getDay() === 6; }
+  function next() { return new Date().getDay() > 4 ? 'ביום ראשון' : 'מחר'; }
   function dateKey() {
     const d = new Date(), two = function (n) { return (n < 10 ? '0' : '') + n; };
+    if (shabbat()) d.setDate(d.getDate() - 1);
     return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
   }
   // done = התשובות עד עכשיו, { n, r } או r: 0 כשנגמר הזמן. at = מתי נפתחה השאלה הנוכחית, או null בין שאלות
@@ -43,13 +47,16 @@
   function best(done) { return done.reduce(function (m, d) { return Math.max(m, d.r); }, 0); }
   function today() {
     const s = load(), b = best(s.done), over = s.size > 0 && s.done.length >= s.size;
-    return { state: over ? 'done' : s.done.length || s.at ? 'open' : 'new', best: RANKS[b], badge: b ? badge(b) : '' };
+    return { state: over ? 'done' : s.done.length || s.at ? 'open' : 'new', best: RANKS[b], badge: b ? badge(b) : '', next: next(), shabbat: shabbat() };
   }
 
   // info = { start: יום ההשקה, days: כמה ימים מוכנים }. מחזיר { number: "ברזלן 1", file: הקובץ של היום }.
   // כשנגמרים הימים חוזרים להתחלה, והמספר ממשיך לעלות. לפני ההשקה מופיע היום הראשון.
+  // שבתות לא נספרות: אחרי יום שישי שהוא 2 בא יום ראשון שהוא 3.
   function dayOf(info, date) {
-    const i = Math.max(0, Math.round((Date.parse(date) - Date.parse(info.start)) / 864e5));
+    const to = Math.round(Date.parse(date) / 864e5), from = Math.round(Date.parse(info.start) / 864e5);
+    const sats = function (d) { return Math.floor((d + 5) / 7); }; // כמה שבתות היו עד היום הזה, כולל
+    const i = Math.max(0, to - from - sats(to) + sats(from - 1));
     return { number: i + 1, file: i % info.days + 1 };
   }
   function getJson(url) {
@@ -174,7 +181,7 @@
   function openHelp(box) {
     dialog(box, 'איך משחקים?',
       '<p class="bz-lead">המטרה: לענות תשובה נכונה שכמעט אף אחד אחר לא היה חושב עליה.</p>' +
-      '<ul class="bz-how"><li>בכל יום יש חמש שאלות חדשות, ולכל אחת <b>20 שניות</b>.</li>' +
+      '<ul class="bz-how"><li>בכל יום חוץ משבת יש חמש שאלות חדשות, ולכל אחת <b>20 שניות</b>.</li>' +
       '<li>כותבים תשובה ושולחים. אם היא לא ברשימה, אפשר לנסות שוב עד שנגמר הזמן.</li>' +
       '<li>לכל תשובה יש דרגה קבועה. ככל שהיא נדירה יותר, הדרגה גבוהה יותר.</li>' +
       '<li>טעות כתיב קטנה? המשחק ישאל אם התכוונת לתשובה אחרת. השעון ממשיך לרוץ גם אז.</li></ul>' +
@@ -351,6 +358,7 @@
     function intro() {
       mood(0); drawBar();
       show('start', '<h2>ברזלן</h2><p>' + (Q.length === 5 ? 'חמש' : Q.length) + ' שאלות, 20 שניות לכל אחת. ככל שהתשובה שלך נדירה יותר, הדרגה גבוהה יותר.</p>' +
+        (shabbat() ? '<p class="bz-shared">שבת שלום! היום אין משחק חדש. זה המשחק של יום שישי, והבא מגיע ביום ראשון.</p>' : '') +
         '<button type="button" class="btn" data-do="ask">התחל</button>');
     }
     // השעון רץ מהרגע שהשאלה נפתחה ועד תשובה סופית: גם בזמן "התכוונת ל...", וגם אם יצאו מהמסך או רעננו
@@ -481,7 +489,7 @@
           return '<li class="' + (m && d.r === m ? 'best' : '') + '" style="--i:' + i + ';--tint:' + TINTS[tier(d.r)] + '">' + badge(d.r) + '<span>' + (d.r ? esc(d.n) : 'נגמר הזמן') +
             '<small>' + esc(Q[i].s) + '</small></span><strong>' + (RANKS[d.r] || 'בלי דרגה') + '</strong></li>';
         }).join('') + '</ol><div class="bz-squares" dir="rtl" aria-hidden="true">' + S.done.map(function (d) { return '<i style="--tint:' + TINTS[tier(d.r)] + '"></i>'; }).join('') + '</div>' +
-        '<button type="button" class="btn bz-share" data-do="share">לשתף את התוצאה</button><p class="bz-shared" aria-live="polite">בלי התשובות עצמן. השאלות הבאות מגיעות מחר.</p>' +
+        '<button type="button" class="btn bz-share" data-do="share">לשתף את התוצאה</button><p class="bz-shared" aria-live="polite">בלי התשובות עצמן. ' + (shabbat() ? 'שבת שלום! ' : '') + 'השאלות הבאות מגיעות ' + next() + '.</p>' +
         '<div class="bz-row"><button type="button" class="btn ghost" data-do="exit">חזרה לתיקים</button>' +
         '<button type="button" class="btn ghost" data-do="all" aria-expanded="false">הרשימה המלאה של היום</button></div>' +
         (LOCAL ? '<button type="button" class="bz-again" data-do="again">לשחק שוב (רק במחשב הזה, לבדיקה)</button>' : '') +

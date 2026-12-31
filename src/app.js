@@ -6,7 +6,7 @@
   const K = window.KodKod;
   const S = window.KodKodSound;
   const VERSION = '1.9'; // מעלים כשמעדכנים את האתר עם שינוי שהשחקן רואה
-  const BUILD = '30.12.26 · 871ecae'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
+  const BUILD = '31.12.26 · 4136092'; // tools/make_site.py מחליף את זה בתאריך וב-commit של הבנייה
   const DEV = /[?&]dev=1/.test(location.search);
   const FAST = /[?&]fast=1/.test(location.search);
   const appEl = document.getElementById('app');
@@ -1357,8 +1357,8 @@
     const b = btn('bz-strip' + (done ? ' done' : ''), null, function () { S.ui('click'); go('barzelan'); });
     b.innerHTML = done ? t.badge : '';
     const text = el('span');
-    text.append(el('b', null, 'ברזלן · היום'),
-      el('small', null, !done ? 'חמש שאלות, 20 שניות לכל אחת' : (t.best ? 'הדרגה שלך: ' + t.best : 'הפעם בלי דרגה') + '. הבא מחר'));
+    text.append(el('b', null, t.shabbat ? 'ברזלן · שבת שלום' : 'ברזלן · היום'),
+      el('small', null, !done ? (t.shabbat ? 'אפשר לשחק במשחק של שישי. הבא ביום ראשון' : 'חמש שאלות, 20 שניות לכל אחת') : (t.best ? 'הדרגה שלך: ' + t.best : 'הפעם בלי דרגה') + '. הבא ' + t.next));
     b.append(text, el('i', null, done ? 'לסיכום' : t.state === 'open' ? 'להמשיך' : 'לשחק'));
     return b;
   }
